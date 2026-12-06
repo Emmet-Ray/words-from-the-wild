@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>DeepSeek 设置 · Words from the Wild</title>
+    <link rel="stylesheet" href="options.css">
+    <script type="module" src="options.js"></script>
+  </head>
+  <body>
+    <main>
+      <p class="product-name" lang="en">Words from the Wild</p>
+      <h1>DeepSeek 设置</h1>
+      <form id="key-form">
+        <fieldset disabled>
+          <label for="api-key">API Key</label>
+          <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
+                 spellcheck="false" aria-describedby="key-help" required>
+          <p id="key-help">密钥保存在此浏览器。输入新的密钥并保存即可替换。</p>
+          <div class="actions">
+            <button type="submit">保存密钥</button>
+            <button type="button" id="clear-key" disabled>清除密钥</button>
+          </div>
+        </fieldset>
+        <p id="key-status" role="status">正在读取设置…</p>
+      </form>
+      <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">在 DeepSeek 平台创建 API Key</a>
+    </main>
+  </body>
+</html>

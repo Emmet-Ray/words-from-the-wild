@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Words from the Wild",
+  "version": "0.1.0",
+  "description": "Select text on a web page and open a lookup next to it.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["https://api.deepseek.com/*"],
+  "background": {
+    "service_worker": "background/worker.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content/context.js", "content/selection.js"]
+    }
+  ],
+  "action": {
+    "default_popup": "popup/index.html"
+  },
+  "options_ui": {
+    "page": "options/index.html",
+    "open_in_tab": true
+  }
+}

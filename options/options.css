@@ -1,0 +1,103 @@
+:root {
+  background: #f0f4ed;
+  color: #1f3329;
+  font: 15px/1.55 system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 480px;
+  margin: clamp(24px, 8vh, 80px) auto;
+  padding: 0 20px;
+}
+
+.product-name {
+  margin: 0;
+  color: #475c4e;
+  font: 600 19px/1.25 Georgia, serif;
+}
+
+h1 {
+  margin: 8px 0 20px;
+  font-size: 28px;
+  line-height: 1.25;
+}
+
+form {
+  margin-bottom: 14px;
+  padding: 18px;
+  border: 1px solid #a6baa9;
+  border-radius: 8px;
+  background: #fff;
+}
+
+fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #748879;
+  border-radius: 5px;
+  font: inherit;
+}
+
+#key-help,
+#key-status {
+  margin: 8px 0 0;
+  color: #475c4e;
+}
+
+#key-status {
+  margin-top: 14px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+button {
+  padding: 6px 12px;
+  border: 1px solid #284936;
+  border-radius: 5px;
+  background: #284936;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+button[type="button"] {
+  background: transparent;
+  color: #284936;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+a {
+  color: #284936;
+}
+
+:focus-visible {
+  outline: 2px solid #487056;
+  outline-offset: 2px;
+}
