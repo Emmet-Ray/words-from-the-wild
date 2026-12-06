@@ -1,4 +1,4 @@
-import { clearDeepSeekApiKey, readDeepSeekApiKey, saveDeepSeekApiKey } from "../storage/deepseek-key.js";
+import { clearDeepSeekApiKey, readDeepSeekApiKey, saveDeepSeekApiKey } from "../storage/settings.js";
 
 const form = document.querySelector("#key-form");
 const fields = form.querySelector("fieldset");

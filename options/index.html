@@ -3,15 +3,17 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>DeepSeek 设置 · Words from the Wild</title>
+    <title>查询设置 · Words from the Wild</title>
     <link rel="stylesheet" href="options.css">
     <script type="module" src="options.js"></script>
+    <script type="module" src="lookup-settings.js"></script>
   </head>
   <body>
     <main>
       <p class="product-name" lang="en">Words from the Wild</p>
-      <h1>DeepSeek 设置</h1>
+      <h1>查询设置</h1>
       <form id="key-form">
+        <h2>DeepSeek 设置</h2>
         <fieldset disabled>
           <label for="api-key">API Key</label>
           <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
@@ -22,9 +24,38 @@
             <button type="button" id="clear-key" disabled>清除密钥</button>
           </div>
         </fieldset>
-        <p id="key-status" role="status">正在读取设置…</p>
+        <p id="key-status" class="feedback" role="status">正在读取设置…</p>
+        <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">在 DeepSeek 平台创建 API Key</a>
       </form>
-      <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">在 DeepSeek 平台创建 API Key</a>
+      <form id="lookup-form">
+        <h2>解释字段</h2>
+        <p class="help">查询会显示原词和原文。勾选或添加你希望模型解释的内容。</p>
+        <fieldset disabled>
+          <div id="explanation-presets" class="choices" role="group" aria-label="预设解释字段"></div>
+          <div id="custom-fields"></div>
+          <button type="button" id="add-field">添加自定义字段</button>
+
+          <label for="additional-prompt" class="prompt-label">补充提示词</label>
+          <textarea id="additional-prompt" rows="4" aria-describedby="prompt-help"></textarea>
+          <p id="prompt-help" class="help">可设置解释的语言、格式和详细程度，例如「用英文解释，每项最多一句话」。</p>
+          <div class="actions">
+            <button type="submit">保存查询设置</button>
+          </div>
+        </fieldset>
+        <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
+      </form>
+
+      <template id="custom-field-template">
+        <div class="custom-field">
+          <label>字段名称
+            <input type="text" data-field-label required>
+          </label>
+          <label>字段说明（可选）
+            <textarea rows="2" data-field-instructions></textarea>
+          </label>
+          <button type="button" data-remove-field>移除字段</button>
+        </div>
+      </template>
     </main>
   </body>
 </html>

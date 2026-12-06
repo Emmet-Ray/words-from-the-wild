@@ -55,6 +55,11 @@ shadow.innerHTML = `
       border-bottom: 1px solid #a6baa9;
     }
 
+    #original-word {
+      margin: 0 0 8px;
+      overflow-wrap: anywhere;
+    }
+
     #lookup-status,
     #original-sentence {
       margin: 4px 0 0;
@@ -70,6 +75,24 @@ shadow.innerHTML = `
     #context-text {
       max-height: min(140px, 30vh);
       overflow: auto;
+    }
+
+    #explanations {
+      margin: 8px 0 0;
+      overflow-wrap: anywhere;
+    }
+
+    #explanations > div + div {
+      margin-top: 6px;
+    }
+
+    #explanations dt {
+      font-weight: 700;
+    }
+
+    #explanations dd {
+      margin: 0;
+      white-space: pre-wrap;
     }
 
     #open-lookup-settings,
@@ -89,10 +112,12 @@ shadow.innerHTML = `
   <button type="button" aria-controls="preview" aria-expanded="false">查询</button>
   <section id="preview" aria-label="上下文" hidden>
     <div id="lookup">
-      <strong>原句</strong>
+      <p id="original-word" hidden><strong>原词</strong> <span></span></p>
+      <strong>原文</strong>
       <div aria-live="polite">
         <p id="lookup-status"></p>
         <p id="original-sentence" hidden></p>
+        <dl id="explanations" aria-label="解释字段" hidden></dl>
       </div>
       <button type="button" id="open-lookup-settings" hidden>DeepSeek 设置</button>
       <button type="button" id="retry-lookup" hidden>重新识别</button>
@@ -108,7 +133,10 @@ document.documentElement.append(widget);
 const queryButton = shadow.querySelector("button");
 const preview = shadow.querySelector("#preview");
 const lookupStatus = shadow.querySelector("#lookup-status");
+const originalWord = shadow.querySelector("#original-word");
+const originalWordText = originalWord.querySelector("span");
 const originalSentence = shadow.querySelector("#original-sentence");
+const explanations = shadow.querySelector("#explanations");
 const settingsButton = shadow.querySelector("#open-lookup-settings");
 const retryButton = shadow.querySelector("#retry-lookup");
 const contextContent = shadow.querySelector("#context-content");
@@ -256,6 +284,7 @@ function showLookupResult(result, context) {
   const needsContext = result?.status === "insufficient_context";
   originalSentence.hidden = !success;
   originalSentence.textContent = success ? result.sentence : "";
+  showExplanations(success ? result.explanations ?? [] : []);
   lookupStatus.hidden = success;
   if (!success) {
     lookupStatus.textContent = apiError
@@ -272,12 +301,27 @@ function showLookupResult(result, context) {
   }
 }
 
+function showExplanations(fields) {
+  const entries = fields.map(({ label, value }) => {
+    const entry = document.createElement("div");
+    const term = document.createElement("dt");
+    const definition = document.createElement("dd");
+    term.textContent = label;
+    definition.textContent = value ?? "本次未返回";
+    entry.append(term, definition);
+    return entry;
+  });
+  explanations.replaceChildren(...entries);
+  explanations.hidden = !entries.length;
+}
+
 async function requestOriginalSentence(context) {
   const request = ++lookupRequest;
   lookupStatus.hidden = false;
   lookupStatus.textContent = "正在识别原句…";
   originalSentence.hidden = true;
   originalSentence.textContent = "";
+  showExplanations([]);
   settingsButton.hidden = true;
   retryButton.hidden = true;
   retryContext = null;
@@ -308,6 +352,8 @@ settingsButton.addEventListener("click", async (event) => {
 function displayContextAndQuery(context) {
   contextContent.hidden = false;
   const { contextText, selectionStart, selectionEnd, selectedText } = context;
+  originalWord.hidden = false;
+  originalWordText.textContent = selectedText;
   const highlight = document.createElement("mark");
   highlight.textContent = selectedText;
   contextPreview.replaceChildren(
@@ -343,6 +389,7 @@ queryButton.addEventListener("click", (event) => {
   if (context) {
     displayContextAndQuery(context);
   } else {
+    originalWord.hidden = true;
     contextContent.hidden = true;
     showLookupResult({ status: "invalid_selection" });
     positionWidget();

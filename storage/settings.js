@@ -1,6 +1,9 @@
+import { defaultLookupSettings, normalizeLookupSettings } from "../lookup/settings.js";
+
 const databaseName = "words-from-the-wild-settings";
 const storeName = "settings";
 const keyName = "deepseekApiKey";
+const lookupSettingsKey = "lookupSettings";
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -35,4 +38,14 @@ export function saveDeepSeekApiKey(key) {
 
 export function clearDeepSeekApiKey() {
   return useSettings("readwrite", (store) => store.delete(keyName));
+}
+
+export async function readLookupSettings() {
+  const settings = await useSettings("readonly", (store) => store.get(lookupSettingsKey));
+  return settings === undefined ? defaultLookupSettings : normalizeLookupSettings(settings);
+}
+
+export function saveLookupSettings(settings) {
+  const normalized = normalizeLookupSettings(settings);
+  return useSettings("readwrite", (store) => store.put(normalized, lookupSettingsKey));
 }

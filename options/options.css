@@ -9,7 +9,7 @@ body {
 }
 
 main {
-  max-width: 480px;
+  max-width: 540px;
   margin: clamp(24px, 8vh, 80px) auto;
   padding: 0 20px;
 }
@@ -24,6 +24,11 @@ h1 {
   margin: 8px 0 20px;
   font-size: 28px;
   line-height: 1.25;
+}
+
+h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
 }
 
 form {
@@ -47,7 +52,8 @@ label {
   font-weight: 600;
 }
 
-input {
+input:not([type="checkbox"]),
+textarea {
   box-sizing: border-box;
   width: 100%;
   padding: 8px 10px;
@@ -57,13 +63,70 @@ input {
 }
 
 #key-help,
-#key-status {
+.help,
+.feedback {
   margin: 8px 0 0;
   color: #475c4e;
 }
 
-#key-status {
+.feedback:not(:empty) {
   margin-top: 14px;
+}
+
+.feedback:empty {
+  margin: 0;
+}
+
+textarea {
+  display: block;
+  resize: vertical;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 12px 0 14px;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-weight: 400;
+}
+
+input[type="checkbox"] {
+  margin: 0;
+  accent-color: #284936;
+}
+
+.custom-field {
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid #a6baa9;
+  border-radius: 5px;
+}
+
+.custom-field label {
+  margin-bottom: 8px;
+}
+
+.custom-field input,
+.custom-field textarea {
+  display: block;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+.prompt-label {
+  margin-top: 16px;
+}
+
+.key-link {
+  display: inline-block;
+  margin-top: 8px;
 }
 
 .actions {

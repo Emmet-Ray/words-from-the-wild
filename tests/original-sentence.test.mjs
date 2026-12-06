@@ -11,7 +11,9 @@ const context = {
 
 test("accepts the original sentence containing the exact selection", () => {
   const answer = JSON.stringify({ sentence: "Turn on the light." });
-  assert.deepEqual(readOriginalSentence(answer, context), { status: "success", sentence: "Turn on the light." });
+  assert.deepEqual(readOriginalSentence(answer, context), {
+    status: "success", sentence: "Turn on the light.", explanations: [],
+  });
 });
 
 test("rejects a sentence containing a different occurrence of the same word", () => {
@@ -28,7 +30,7 @@ test("checks the occurrence at the selection when an entire sentence repeats", (
     contextText,
     selectionStart,
     selectionEnd: selectionStart + "light".length,
-  }), { status: "success", sentence });
+  }), { status: "success", sentence, explanations: [] });
 });
 
 test("accepts equivalent whitespace and returns the original page text", () => {
@@ -40,7 +42,7 @@ test("accepts equivalent whitespace and returns the original page text", () => {
     contextText,
     selectionStart,
     selectionEnd: selectionStart + "light".length,
-  }), { status: "success", sentence: original });
+  }), { status: "success", sentence: original, explanations: [] });
 });
 
 test("rejects changed punctuation, a partial selection, and unusable JSON", () => {
@@ -62,4 +64,32 @@ test("keeps an explicit no-sentence reason distinct from an unusable response", 
   }
   assert.deepEqual(readOriginalSentence('{"sentence":null}', context), { status: "uncertain" });
   assert.deepEqual(readOriginalSentence("{}", context), { status: "invalid_output" });
+});
+
+test("shows configured fields in order and ignores extra or unusable values", () => {
+  const fields = [
+    { id: "part_of_speech", label: "词性" },
+    { id: "custom_1", label: "用法备注" },
+    { id: "synonyms", label: "同义词" },
+  ];
+  const answer = JSON.stringify({
+    sentence: "Turn on the light.",
+    explanations: { custom_1: " 指室内电灯。 ", part_of_speech: "名词", synonyms: ["lamp"], extra: "ignore" },
+  });
+  const result = readOriginalSentence(answer, context, fields);
+  assert.deepEqual(result.explanations, [
+    { label: "词性", value: "名词" },
+    { label: "用法备注", value: "指室内电灯。" },
+    { label: "同义词", value: null },
+  ]);
+});
+
+test("does not return explanations for the wrong occurrence", () => {
+  const answer = JSON.stringify({
+    sentence: "The bag is light.",
+    explanations: { meaning: "轻的" },
+  });
+  assert.deepEqual(readOriginalSentence(answer, context, [{ id: "meaning", label: "含义" }]), {
+    status: "wrong_occurrence",
+  });
 });
