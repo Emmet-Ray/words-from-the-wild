@@ -1,4 +1,4 @@
-import { defaultLookupSettings, normalizeLookupSettings } from "../lookup/settings.js";
+import { defaultLookupSettings, normalizeLookupSettings } from "./fields.js";
 
 const databaseName = "words-from-the-wild-settings";
 const storeName = "settings";

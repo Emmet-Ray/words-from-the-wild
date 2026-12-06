@@ -1,5 +1,5 @@
-import { explanationPresets, lookupSettingLimits } from "../lookup/settings.js";
-import { readLookupSettings, saveLookupSettings } from "../storage/settings.js";
+import { explanationPresets, lookupSettingLimits } from "../settings/fields.js";
+import { readLookupSettings, saveLookupSettings } from "../settings/storage.js";
 
 const form = document.querySelector("#lookup-form");
 const controls = form.querySelector("fieldset");

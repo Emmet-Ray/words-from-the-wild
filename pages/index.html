@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Words from the Wild</title>
+    <link rel="stylesheet" href="app.css">
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar">
+        <p class="product-name" lang="en">Words from the Wild</p>
+        <nav class="navigation" aria-label="扩展页面">
+          <a href="#words">生词本</a>
+          <a href="#settings">查询设置</a>
+        </nav>
+      </aside>
+      <main>
+        <section id="words" aria-labelledby="words-title" hidden>
+          <header class="page-header">
+            <h1 id="words-title" tabindex="-1">生词本</h1>
+          </header>
+          <div class="empty-library">
+            <h2>暂无生词</h2>
+            <p class="help">保存功能接入后，收藏的单词会显示在这里。</p>
+          </div>
+        </section>
+
+        <section id="settings" aria-labelledby="settings-title" hidden>
+          <header class="page-header">
+            <h1 id="settings-title" tabindex="-1">查询设置</h1>
+          </header>
+
+          <form id="key-form" class="settings-card" aria-labelledby="key-title">
+            <div class="settings-row">
+              <div>
+                <h2 id="key-title">DeepSeek 设置</h2>
+                <p id="key-help" class="help">密钥保存在当前浏览器。</p>
+                <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">创建 API Key</a>
+              </div>
+              <div>
+                <fieldset disabled>
+                  <div class="key-label">
+                    <label for="api-key">API Key</label>
+                    <span id="key-state"></span>
+                  </div>
+                  <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
+                         spellcheck="false" aria-describedby="key-help key-state" required>
+                  <div class="actions">
+                    <button type="submit" id="save-key">保存密钥</button>
+                    <button type="button" id="replace-key" class="secondary" hidden>更换密钥</button>
+                    <button type="button" id="cancel-key" class="secondary" hidden>取消</button>
+                    <button type="button" id="clear-key" class="text-button danger" hidden>清除密钥</button>
+                  </div>
+                </fieldset>
+                <p id="key-status" class="feedback" role="status">正在读取设置…</p>
+              </div>
+            </div>
+          </form>
+
+          <form id="lookup-form" class="settings-card" aria-labelledby="fields-title">
+            <fieldset disabled>
+              <div class="settings-row">
+                <div>
+                  <h2 id="fields-title">解释字段</h2>
+                  <p class="help">查询结果只显示已返回的解释。</p>
+                </div>
+                <div>
+                  <div id="explanation-presets" class="choices" role="group" aria-label="预设解释字段"></div>
+                  <div id="custom-fields"></div>
+                  <button type="button" id="add-field" class="secondary">添加自定义字段</button>
+                </div>
+              </div>
+
+              <div class="settings-row">
+                <div>
+                  <h2><label for="additional-prompt">补充提示词</label></h2>
+                  <p id="prompt-help" class="help">指定解释的语言、格式和详细程度。</p>
+                </div>
+                <textarea id="additional-prompt" rows="3" aria-describedby="prompt-help"
+                          placeholder="用英文解释，每项最多一句话。"></textarea>
+              </div>
+
+              <div class="settings-footer">
+                <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
+                <button type="submit">保存查询设置</button>
+              </div>
+            </fieldset>
+          </form>
+
+          <template id="custom-field-template">
+            <div class="custom-field">
+              <label>字段名称
+                <input type="text" data-field-label required>
+              </label>
+              <label>字段说明（可选）
+                <textarea rows="2" data-field-instructions></textarea>
+              </label>
+              <button type="button" class="text-button" data-remove-field>移除字段</button>
+            </div>
+          </template>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

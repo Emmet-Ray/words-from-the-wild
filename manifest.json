@@ -3,7 +3,6 @@
   "name": "Words from the Wild",
   "version": "0.1.0",
   "description": "Select text on a web page and open a lookup next to it.",
-  "permissions": ["activeTab", "scripting"],
   "host_permissions": ["https://api.deepseek.com/*"],
   "background": {
     "service_worker": "background/worker.js",
@@ -16,10 +15,10 @@
     }
   ],
   "action": {
-    "default_popup": "popup/index.html"
+    "default_title": "打开生词本"
   },
   "options_ui": {
-    "page": "options/index.html",
-    "open_in_tab": true
+    "page": "pages/index.html?options",
+    "open_in_tab": false
   }
 }

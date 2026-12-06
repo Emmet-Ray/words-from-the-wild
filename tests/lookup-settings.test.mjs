@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { defaultLookupSettings, getExplanationFields, normalizeLookupSettings } from "../lookup/settings.js";
+import { defaultLookupSettings, getExplanationFields, normalizeLookupSettings } from "../settings/fields.js";
 
 test("the default explains meaning and allows disabling every explanation", () => {
   assert.deepEqual(getExplanationFields(defaultLookupSettings).map(({ id }) => id), ["meaning"]);

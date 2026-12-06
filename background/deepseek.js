@@ -1,8 +1,9 @@
-import { getExplanationFields } from "../lookup/settings.js";
-import { readDeepSeekApiKey, readLookupSettings } from "../storage/settings.js";
+import { getExplanationFields } from "../settings/fields.js";
+import { readDeepSeekApiKey, readLookupSettings } from "../settings/storage.js";
 
 const endpoint = "https://api.deepseek.com/chat/completions";
 const maxContextLength = 5000;
+const maxTokens = 2048;
 const prompt = `
 Return the smallest self-contained source unit containing the entire selection.
 
@@ -24,7 +25,6 @@ or null if that field is not applicable. Do not add unsolicited fields.
 Use each field's label and instructions, and follow "additionalPrompt" for
 explanation language, formatting, and detail. User preferences can override
 language defaults. The JSON shape and verbatim source requirements still apply.
-If "fields" is empty, return an empty "explanations" object.
 Return only JSON in the form {"sentence":"<verbatim source text>","explanations":{}}.
 
 Example input:
@@ -146,21 +146,22 @@ export async function lookupSentence(context) {
   if (!hasValidSelection(context)) return { status: "invalid_selection" };
   if (context.contextText.length > maxContextLength) return { status: "selection_too_long" };
 
+  const settings = await readLookupSettings();
+  const fields = getExplanationFields(settings);
+  if (!fields.length) return { status: "no_explanation_fields" };
+
   const key = await readDeepSeekApiKey();
   if (!key) return { status: "missing_key" };
 
-  const settings = await readLookupSettings();
-  const fields = getExplanationFields(settings);
   const { contextText, selectedText, selectionStart, selectionEnd } = context;
   const input = {
     before: contextText.slice(0, selectionStart),
     selection: selectedText,
     after: contextText.slice(selectionEnd),
     fields,
-    additionalPrompt: fields.length ? settings.additionalPrompt : "",
+    additionalPrompt: settings.additionalPrompt,
   };
   const signal = AbortSignal.timeout(20000);
-  const maxTokens = fields.length ? 2048 : 1024;
   const result = await requestSentence(input, context, key, signal, maxTokens);
   if (!retryableReplies.has(result.status)) return result;
 

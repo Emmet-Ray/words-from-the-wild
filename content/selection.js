@@ -25,7 +25,8 @@ shadow.innerHTML = `
       font: 600 13px/1.5 system-ui, sans-serif;
     }
 
-    button:focus-visible {
+    button:focus-visible,
+    section:focus-visible {
       outline: 2px solid #284936;
       outline-offset: 3px;
     }
@@ -35,7 +36,6 @@ shadow.innerHTML = `
       width: min(320px, calc(100vw - 16px));
       max-height: min(340px, 65vh);
       overflow: auto;
-      margin-block-start: 6px;
       padding: 10px 12px;
       border: 1px solid #a6baa9;
       border-radius: 6px;
@@ -76,12 +76,12 @@ shadow.innerHTML = `
     }
   </style>
   <button type="button" aria-controls="preview" aria-expanded="false">查询</button>
-  <section id="preview" aria-label="查询结果" hidden>
+  <section id="preview" aria-label="查询结果" tabindex="-1" hidden>
     <div aria-live="polite">
       <p id="lookup-status"></p>
       <dl id="explanations" aria-label="解释字段" hidden></dl>
     </div>
-    <button type="button" id="open-lookup-settings" hidden>DeepSeek 设置</button>
+    <button type="button" id="open-lookup-settings" hidden>查询设置</button>
     <button type="button" id="retry-lookup" hidden>重新识别</button>
   </section>
 `;
@@ -105,7 +105,8 @@ const lookupMessages = {
   invalid_selection: "请重新划选网页正文。",
   selection_too_long: "选区太长，请缩小选区再试。",
   missing_key: "请先设置 DeepSeek API Key。",
-  settings_error: "无法读取密钥。请打开 DeepSeek 设置后重试。",
+  no_explanation_fields: "请在查询设置里至少启用一个解释字段。",
+  settings_error: "无法读取查询设置。请打开设置后重试。",
   timeout: "DeepSeek 响应超时，请稍后重试。",
   network_error: "无法连接 DeepSeek，请检查网络后重试。",
   invalid_output: "DeepSeek 未返回可读取的原句。",
@@ -130,12 +131,15 @@ const deepSeekErrors = {
 };
 
 function setPreviewOpen(open) {
+  const returnFocus = !open && preview.contains(shadow.activeElement);
   if (!open) {
     lookupRequest += 1;
     retryContext = null;
   }
   preview.hidden = !open;
+  queryButton.hidden = open;
   queryButton.setAttribute("aria-expanded", String(open));
+  if (returnFocus && !widget.hidden) queryButton.focus({ preventScroll: true });
 }
 
 function clearSelection() {
@@ -156,9 +160,9 @@ function positionWidget() {
   widget.hidden = outsideViewport || (!rect.width && !rect.height);
   if (widget.hidden) return;
 
-  const buttonLeft = rect.right - queryButton.offsetWidth;
+  const anchorLeft = preview.hidden ? rect.right - queryButton.offsetWidth : rect.left;
   const maxLeft = width - widget.offsetWidth - gap;
-  const left = Math.max(gap, Math.min(buttonLeft, maxLeft));
+  const left = Math.max(gap, Math.min(anchorLeft, maxLeft));
   const below = rect.bottom + gap;
   const top = below + widget.offsetHeight <= height
     ? below
@@ -178,7 +182,14 @@ function updateSelection() {
     return;
   }
 
-  selectedRange = selection.getRangeAt(0).cloneRange();
+  const range = selection.getRangeAt(0);
+  if (selectedRange &&
+      range.startContainer === selectedRange.startContainer &&
+      range.startOffset === selectedRange.startOffset &&
+      range.endContainer === selectedRange.endContainer &&
+      range.endOffset === selectedRange.endOffset) return;
+
+  selectedRange = range.cloneRange();
   setPreviewOpen(false);
   positionWidget();
 }
@@ -244,7 +255,7 @@ function showLookupResult(result, context) {
       ? deepSeekErrors[result.code] ?? `DeepSeek 请求失败（HTTP ${result.code}）。请稍后重试。`
       : lookupMessages[result?.status] ?? "无法启动查询，请刷新网页后重试。";
   }
-  settingsButton.hidden = result?.status !== "missing_key" &&
+  settingsButton.hidden = result?.status !== "missing_key" && result?.status !== "no_explanation_fields" &&
     result?.status !== "settings_error" && !(apiError && result.code === 401);
   retryContext = contextForRetry(result, context);
   retryButton.hidden = !retryContext;
@@ -294,12 +305,12 @@ settingsButton.addEventListener("pointerdown", (event) => event.preventDefault()
 settingsButton.addEventListener("click", async (event) => {
   if (!event.isTrusted) return;
   try {
-    const result = await chrome.runtime.sendMessage({ type: "openDeepSeekSettings" });
+    const result = await chrome.runtime.sendMessage({ type: "openLookupSettings" });
     if (result?.status === "success") return;
   } catch {
     // An older content script can no longer reach the extension after a reload.
   }
-  lookupStatus.textContent = "请从工具栏扩展弹窗打开「查询设置」。";
+  lookupStatus.textContent = "请点击工具栏扩展图标，再从左侧打开「查询设置」。";
 });
 
 // Keep the original selection while interacting with the popup.
@@ -311,13 +322,9 @@ retryButton.addEventListener("click", (event) => {
 queryButton.addEventListener("pointerdown", (event) => event.preventDefault());
 queryButton.addEventListener("click", (event) => {
   if (!event.isTrusted) return;
-  if (!preview.hidden) {
-    setPreviewOpen(false);
-    positionWidget();
-    return;
-  }
 
   const context = selectedRange && captureSelectionContext(selectedRange);
+  const moveFocus = shadow.activeElement === queryButton;
   setPreviewOpen(true);
   if (context) {
     void requestLookup(context);
@@ -325,4 +332,5 @@ queryButton.addEventListener("click", (event) => {
     showLookupResult({ status: "invalid_selection" });
     positionWidget();
   }
+  if (moveFocus) preview.focus({ preventScroll: true });
 });

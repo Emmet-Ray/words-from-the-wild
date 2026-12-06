@@ -14,10 +14,52 @@ body {
   margin: 0;
 }
 
-main {
-  max-width: 780px;
+.app-shell {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(20px, 4vw, 40px);
+  max-width: 1010px;
   margin: clamp(24px, 7vh, 72px) auto;
   padding: 0 clamp(14px, 4vw, 32px);
+}
+
+.sidebar {
+  position: sticky;
+  top: 24px;
+}
+
+.options-only {
+  display: block;
+  margin: 0 auto;
+  padding: 18px;
+}
+
+.options-only .sidebar {
+  display: none;
+}
+
+.navigation {
+  display: grid;
+  gap: 4px;
+  margin-top: 18px;
+}
+
+.navigation a {
+  padding: 7px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.navigation a:hover {
+  background: #eaf2e9;
+}
+
+.navigation a[aria-current="page"] {
+  background: #dcebdc;
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .page-header {
@@ -48,6 +90,16 @@ h2 label {
 
 .settings-card {
   margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.empty-library {
+  align-content: center;
+  box-sizing: border-box;
+  min-height: 170px;
+  padding: 22px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
@@ -265,7 +317,7 @@ a {
   outline-offset: 2px;
 }
 
-@media (max-width: 620px) {
+@media (max-width: 840px) {
   .settings-row,
   .custom-field {
     grid-template-columns: minmax(0, 1fr);
@@ -275,5 +327,22 @@ a {
   .settings-row,
   .settings-footer {
     padding: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+
+  .sidebar {
+    position: static;
+  }
+
+  .navigation {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 10px;
   }
 }
