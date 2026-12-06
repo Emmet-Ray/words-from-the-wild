@@ -4,14 +4,14 @@ Look up words as you read. Keep the context they come from.
 
 ## how it works
 
-在网页上选中文字并点击「查询」。扩展后台把选区和周围原文发送给 DeepSeek，由模型识别正文的原句，或返回列表项、标题等独立条目的原文，同时生成你启用的解释字段。扩展确认模型返回的原文覆盖实际选区后，再显示原文和解释。空格和换行的差异可以在本地对齐，最终显示网页原文。
+在网页上选中文字并点击「查询」。扩展后台把选区和周围原文发送给 DeepSeek，由模型识别正文的原句，或返回列表项、标题等独立条目的原文，同时生成你启用的解释字段。扩展确认模型返回的原文覆盖实际选区后，再显示有内容的解释字段。空格和换行的差异可以在本地对齐。
 
 ## 在 Chrome 中试用
 
 1. 打开 `chrome://extensions`，开启「开发者模式」。
 2. 点击「加载已解压的扩展程序」，选择这个项目目录。
 3. 打开或刷新一个普通网页，划选正文或双击单词。松开鼠标后，选区旁会出现「查询」按钮。
-4. 配置 DeepSeek API Key 后，在网页里点击「查询」。弹层默认显示原词、通过核对的原文和含义，并在上下文中高亮选区。按 Esc 可以收起。
+4. 配置 DeepSeek API Key 后，在网页里点击「查询」。弹层只显示有内容的解释字段，按 Esc 可以收起。
 
 扩展会在普通 HTTP(S) 网页的主文档中监听选区变化，点击「查询」时才发送这次查询所需的文字。工具栏弹窗也可以查看当前选区。
 
@@ -19,9 +19,9 @@ Look up words as you read. Keep the context they come from.
 
 ## 配置 DeepSeek API Key
 
-从扩展弹窗打开「查询设置」，或右键扩展图标后选择「选项」。粘贴从 [DeepSeek 平台](https://platform.deepseek.com/api_keys) 创建的 API Key，然后点击「保存密钥」。在同一输入框保存新密钥即可替换，也可以点击「清除密钥」。
+从扩展弹窗打开「查询设置」，或右键扩展图标后选择「选项」。粘贴从 [DeepSeek 平台](https://platform.deepseek.com/api_keys) 创建的 API Key，然后点击「保存密钥」。已设置时，可以点击「更换密钥」输入新密钥，或点击「清除密钥」。
 
-密钥保存在扩展自身的 IndexedDB，由扩展后台读取，用于请求 DeepSeek。设置页只显示保存状态，并会在保存后清空输入框。
+密钥保存在扩展自身的 IndexedDB，由扩展后台读取，用于请求 DeepSeek。设置页用固定长度的圆点表示已保存的密钥。
 
 ## 自定义解释字段
 
@@ -39,9 +39,3 @@ Look up words as you read. Keep the context they come from.
 点击「扩大上下文重试」时，前后各可以加入至多两个同类相邻文字块，并放宽每侧的文字长度上限。
 
 这一步输出选区和周围原文，供模型识别原句。 [实现代码](content/context.js)
-
-## 验证上下文提取
-
-用 Chrome 打开 [tests/context.html](tests/context.html) 即可运行样例。测试同时比对抓取的原文和选区偏移，便于调整取段规则后复查。
-
-运行 `node --test tests/*.test.mjs` 可验证原文匹配、解释字段和配置校验。

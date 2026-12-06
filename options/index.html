@@ -10,39 +10,66 @@
   </head>
   <body>
     <main>
-      <p class="product-name" lang="en">Words from the Wild</p>
-      <h1>查询设置</h1>
-      <form id="key-form">
-        <h2>DeepSeek 设置</h2>
-        <fieldset disabled>
-          <label for="api-key">API Key</label>
-          <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
-                 spellcheck="false" aria-describedby="key-help" required>
-          <p id="key-help">密钥保存在此浏览器。输入新的密钥并保存即可替换。</p>
-          <div class="actions">
-            <button type="submit">保存密钥</button>
-            <button type="button" id="clear-key" disabled>清除密钥</button>
-          </div>
-        </fieldset>
-        <p id="key-status" class="feedback" role="status">正在读取设置…</p>
-        <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">在 DeepSeek 平台创建 API Key</a>
-      </form>
-      <form id="lookup-form">
-        <h2>解释字段</h2>
-        <p class="help">查询会显示原词和原文。勾选或添加你希望模型解释的内容。</p>
-        <fieldset disabled>
-          <div id="explanation-presets" class="choices" role="group" aria-label="预设解释字段"></div>
-          <div id="custom-fields"></div>
-          <button type="button" id="add-field">添加自定义字段</button>
+      <header class="page-header">
+        <p class="product-name" lang="en">Words from the Wild</p>
+        <h1>查询设置</h1>
+      </header>
 
-          <label for="additional-prompt" class="prompt-label">补充提示词</label>
-          <textarea id="additional-prompt" rows="4" aria-describedby="prompt-help"></textarea>
-          <p id="prompt-help" class="help">可设置解释的语言、格式和详细程度，例如「用英文解释，每项最多一句话」。</p>
-          <div class="actions">
+      <form id="key-form" class="settings-card" aria-labelledby="key-title">
+        <div class="settings-row">
+          <div>
+            <h2 id="key-title">DeepSeek 设置</h2>
+            <p id="key-help" class="help">密钥保存在当前浏览器。</p>
+            <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">创建 API Key</a>
+          </div>
+          <div>
+            <fieldset disabled>
+              <div class="key-label">
+                <label for="api-key">API Key</label>
+                <span id="key-state"></span>
+              </div>
+              <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
+                     spellcheck="false" aria-describedby="key-help key-state" required>
+              <div class="actions">
+                <button type="submit" id="save-key">保存密钥</button>
+                <button type="button" id="replace-key" class="secondary" hidden>更换密钥</button>
+                <button type="button" id="cancel-key" class="secondary" hidden>取消</button>
+                <button type="button" id="clear-key" class="text-button danger" hidden>清除密钥</button>
+              </div>
+            </fieldset>
+            <p id="key-status" class="feedback" role="status">正在读取设置…</p>
+          </div>
+        </div>
+      </form>
+
+      <form id="lookup-form" class="settings-card" aria-labelledby="fields-title">
+        <fieldset disabled>
+          <div class="settings-row">
+            <div>
+              <h2 id="fields-title">解释字段</h2>
+              <p class="help">查询结果只显示已返回的解释。</p>
+            </div>
+            <div>
+              <div id="explanation-presets" class="choices" role="group" aria-label="预设解释字段"></div>
+              <div id="custom-fields"></div>
+              <button type="button" id="add-field" class="secondary">添加自定义字段</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div>
+              <h2><label for="additional-prompt">补充提示词</label></h2>
+              <p id="prompt-help" class="help">指定解释的语言、格式和详细程度。</p>
+            </div>
+            <textarea id="additional-prompt" rows="3" aria-describedby="prompt-help"
+                      placeholder="用英文解释，每项最多一句话。"></textarea>
+          </div>
+
+          <div class="settings-footer">
+            <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
             <button type="submit">保存查询设置</button>
           </div>
         </fieldset>
-        <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
       </form>
 
       <template id="custom-field-template">
@@ -53,7 +80,7 @@
           <label>字段说明（可选）
             <textarea rows="2" data-field-instructions></textarea>
           </label>
-          <button type="button" data-remove-field>移除字段</button>
+          <button type="button" class="text-button" data-remove-field>移除字段</button>
         </div>
       </template>
     </main>
