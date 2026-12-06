@@ -105,6 +105,72 @@ h2 label {
   background: var(--surface);
 }
 
+.word-list {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.saved-word {
+  margin-bottom: 12px;
+  padding: 18px 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+
+.saved-word-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.saved-word-heading h2 {
+  font: 600 24px/1.25 Georgia, serif;
+}
+
+.saved-word-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.saved-word time,
+.saved-word a {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.saved-word dl {
+  margin: 12px 0;
+}
+
+.saved-word dt,
+.saved-word h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.saved-word dd {
+  margin: 2px 0 8px;
+  white-space: pre-wrap;
+}
+
+.saved-word h3 {
+  margin: 12px 0 4px;
+}
+
+.saved-word blockquote {
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid var(--border);
+  white-space: pre-wrap;
+}
+
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0, 180px) minmax(0, 1fr);

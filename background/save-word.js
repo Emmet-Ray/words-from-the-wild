@@ -1,0 +1,47 @@
+import { saveWord } from "../data/words.js";
+import { hasValidSelection, maxContextLength, verifyOriginalSentence } from "./source.js";
+
+export function createSavedWord({ context, sentence, explanations, source }, senderUrl, savedAt) {
+  if (!hasValidSelection(context) || context.contextText.length > maxContextLength ||
+      !Array.isArray(explanations) || typeof source?.url !== "string") return null;
+
+  const original = verifyOriginalSentence(sentence, context);
+  if (original.status !== "success") return null;
+
+  const fields = [];
+  for (const field of explanations) {
+    if (typeof field?.label === "string" && typeof field.value === "string" &&
+        field.label.trim() && field.value.trim()) {
+      fields.push({ label: field.label.trim(), value: field.value.trim() });
+    }
+  }
+  if (!fields.length) return null;
+
+  let page;
+  try {
+    page = new URL(source.url);
+    if (!["http:", "https:"].includes(page.protocol) || page.origin !== new URL(senderUrl).origin) return null;
+  } catch {
+    return null;
+  }
+  const { selectedText, contextText, selectionStart, selectionEnd } = context;
+  return {
+    id: JSON.stringify([selectedText, original.sentence, page.href]),
+    word: selectedText,
+    original: original.sentence,
+    context: { text: contextText, selectionStart, selectionEnd },
+    explanations: fields,
+    source: {
+      url: page.href,
+      title: (typeof source.title === "string" && source.title.trim()) || page.hostname,
+    },
+    savedAt,
+  };
+}
+
+export async function saveLookupResult(lookup, senderUrl) {
+  const entry = createSavedWord(lookup, senderUrl, Date.now());
+  if (!entry) return { status: "invalid_save" };
+  const added = await saveWord(entry);
+  return { status: added ? "saved" : "already_saved" };
+}

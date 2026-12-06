@@ -74,6 +74,26 @@ shadow.innerHTML = `
       color: #284936;
       text-decoration: underline;
     }
+
+    #save-word {
+      margin-top: 9px;
+      border: 1px solid #91a995;
+      background: transparent;
+      color: #284936;
+    }
+
+    #save-word:disabled {
+      opacity: 0.65;
+      cursor: default;
+    }
+
+    #save-status {
+      margin: 6px 0 0;
+      color: #475c4e;
+      font-size: 13px;
+    }
+
+    #save-status:empty { margin: 0; }
   </style>
   <button type="button" aria-controls="preview" aria-expanded="false">查询</button>
   <section id="preview" aria-label="查询结果" tabindex="-1" hidden>
@@ -83,6 +103,8 @@ shadow.innerHTML = `
     </div>
     <button type="button" id="open-lookup-settings" hidden>查询设置</button>
     <button type="button" id="retry-lookup" hidden>重新识别</button>
+    <button type="button" id="save-word" hidden>保存生词</button>
+    <p id="save-status" role="status"></p>
   </section>
 `;
 document.documentElement.append(widget);
@@ -93,6 +115,8 @@ const lookupStatus = shadow.querySelector("#lookup-status");
 const explanations = shadow.querySelector("#explanations");
 const settingsButton = shadow.querySelector("#open-lookup-settings");
 const retryButton = shadow.querySelector("#retry-lookup");
+const saveButton = shadow.querySelector("#save-word");
+const saveStatus = shadow.querySelector("#save-status");
 const gap = 8;
 
 let selectedRange = null;
@@ -100,6 +124,7 @@ let selecting = false;
 let updateFrame = 0;
 let lookupRequest = 0;
 let retryContext = null;
+let saveDraft = null;
 
 const lookupMessages = {
   invalid_selection: "请重新划选网页正文。",
@@ -135,6 +160,7 @@ function setPreviewOpen(open) {
   if (!open) {
     lookupRequest += 1;
     retryContext = null;
+    resetSave();
   }
   preview.hidden = !open;
   queryButton.hidden = open;
@@ -240,7 +266,7 @@ function contextForRetry(result, context) {
   return null;
 }
 
-function showLookupResult(result, context) {
+function showLookupResult(result, context, source) {
   const success = result?.status === "success";
   const apiError = result?.status === "api_error";
   const needsContext = result?.status === "insufficient_context";
@@ -248,6 +274,10 @@ function showLookupResult(result, context) {
   if (success && explanations.hidden) {
     setPreviewOpen(false);
     return;
+  }
+  if (success) {
+    saveDraft = { context, sentence: result.sentence, explanations: result.explanations, source };
+    saveButton.hidden = false;
   }
   lookupStatus.hidden = success;
   if (!success) {
@@ -281,12 +311,14 @@ function showExplanations(fields) {
 
 async function requestLookup(context) {
   const request = ++lookupRequest;
+  const source = { url: location.href, title: document.title };
   lookupStatus.hidden = false;
   lookupStatus.textContent = "正在查询…";
   showExplanations([]);
   settingsButton.hidden = true;
   retryButton.hidden = true;
   retryContext = null;
+  resetSave();
   preview.scrollTop = 0;
   positionWidget();
 
@@ -297,9 +329,44 @@ async function requestLookup(context) {
     // The extension may have been reloaded while this page was open.
   }
   if (request !== lookupRequest) return;
-  showLookupResult(result, context);
+  showLookupResult(result, context, source);
   positionWidget();
 }
+
+function resetSave() {
+  saveDraft = null;
+  saveButton.hidden = true;
+  saveButton.disabled = false;
+  saveButton.textContent = "保存生词";
+  saveStatus.textContent = "";
+}
+
+saveButton.addEventListener("pointerdown", (event) => event.preventDefault());
+saveButton.addEventListener("click", async (event) => {
+  if (!event.isTrusted || !saveDraft || saveButton.disabled || saveButton.hidden) return;
+  const draft = saveDraft;
+  saveButton.disabled = true;
+  saveButton.textContent = "正在保存…";
+  saveStatus.textContent = "";
+
+  let result;
+  try {
+    result = await chrome.runtime.sendMessage({ type: "saveWord", ...draft });
+  } catch {
+    // The extension may have been reloaded while this page was open.
+  }
+  if (saveDraft !== draft) return;
+
+  if (result?.status === "saved" || result?.status === "already_saved") {
+    saveButton.hidden = true;
+    saveStatus.textContent = result.status === "saved" ? "已保存到生词本。" : "这条记录已在生词本中。";
+  } else {
+    saveButton.disabled = false;
+    saveButton.textContent = "保存生词";
+    saveStatus.textContent = "保存失败，请重试。";
+  }
+  positionWidget();
+});
 
 settingsButton.addEventListener("pointerdown", (event) => event.preventDefault());
 settingsButton.addEventListener("click", async (event) => {

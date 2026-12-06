@@ -1,4 +1,5 @@
 import { lookupSentence } from "./deepseek.js";
+import { saveLookupResult } from "./save-word.js";
 
 const appUrl = chrome.runtime.getURL("pages/index.html");
 let navigation = Promise.resolve();
@@ -32,6 +33,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     lookupSentence(message.context).then(
       sendResponse,
       () => sendResponse({ status: "settings_error" }),
+    );
+    return true;
+  }
+
+  if (message?.type === "saveWord") {
+    saveLookupResult(message, sender.url).then(
+      (result) => {
+        sendResponse(result);
+        if (result.status === "saved") {
+          void chrome.runtime.sendMessage({ type: "wordsChanged" }).catch(() => {});
+        }
+      },
+      () => sendResponse({ status: "save_error" }),
     );
     return true;
   }

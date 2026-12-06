@@ -1,7 +1,9 @@
 import "./key-settings.js";
 import "./lookup-settings.js";
+import { refreshWords } from "./words.js";
 
-const pages = [document.querySelector("#words"), document.querySelector("#settings")];
+const wordsPage = document.querySelector("#words");
+const pages = [wordsPage, document.querySelector("#settings")];
 const links = document.querySelectorAll(".navigation a");
 const optionsOnly = new URLSearchParams(location.search).has("options");
 
@@ -17,6 +19,7 @@ function showPage() {
 
   const heading = document.getElementById(`${id}-title`);
   document.title = `${heading.textContent} · Words from the Wild`;
+  if (id === "words") void refreshWords();
   return heading;
 }
 
@@ -24,6 +27,14 @@ window.addEventListener("hashchange", () => {
   const heading = showPage();
   window.scrollTo(0, 0);
   heading.focus({ preventScroll: true });
+});
+
+window.addEventListener("focus", () => {
+  if (!wordsPage.hidden) void refreshWords();
+});
+
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "wordsChanged" && !wordsPage.hidden) void refreshWords();
 });
 
 showPage();

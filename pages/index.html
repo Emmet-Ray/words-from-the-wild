@@ -21,10 +21,12 @@
           <header class="page-header">
             <h1 id="words-title" tabindex="-1">生词本</h1>
           </header>
-          <div class="empty-library">
+          <p id="word-list-status" class="feedback" role="status">正在读取生词本…</p>
+          <div class="empty-library" hidden>
             <h2>暂无生词</h2>
-            <p class="help">保存功能接入后，收藏的单词会显示在这里。</p>
+            <p class="help">在网页查询后点击「保存生词」，词条会出现在这里。</p>
           </div>
+          <ul id="word-list" class="word-list" aria-label="已保存的生词" hidden></ul>
         </section>
 
         <section id="settings" aria-labelledby="settings-title" hidden>
@@ -101,6 +103,21 @@
             </div>
           </template>
         </section>
+        <template id="saved-word-template">
+          <li class="saved-word">
+            <div class="saved-word-heading">
+              <h2 data-word></h2>
+              <div class="saved-word-actions">
+                <time data-saved-at></time>
+                <button type="button" class="text-button danger" data-delete-word>删除</button>
+              </div>
+            </div>
+            <h3>原文</h3>
+            <blockquote data-original></blockquote>
+            <dl data-explanations></dl>
+            <a data-source target="_blank" rel="noopener noreferrer"></a>
+          </li>
+        </template>
       </main>
     </div>
   </body>

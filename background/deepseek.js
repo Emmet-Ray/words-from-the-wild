@@ -1,8 +1,8 @@
-import { getExplanationFields } from "../settings/fields.js";
-import { readDeepSeekApiKey, readLookupSettings } from "../settings/storage.js";
+import { getExplanationFields } from "../data/fields.js";
+import { readDeepSeekApiKey, readLookupSettings } from "../data/settings.js";
+import { hasValidSelection, maxContextLength, verifyOriginalSentence } from "./source.js";
 
 const endpoint = "https://api.deepseek.com/chat/completions";
-const maxContextLength = 5000;
 const maxTokens = 2048;
 const prompt = `
 Return the smallest self-contained source unit containing the entire selection.
@@ -42,36 +42,6 @@ If the boundaries are otherwise unclear, return {"sentence":null,"reason":"uncer
 const noSentenceReasons = new Set(["insufficient_context", "spans_sentences", "uncertain"]);
 const retryableReplies = new Set(["invalid_output", "truncated_output"]);
 
-function hasValidSelection(context) {
-  const { contextText, selectedText, selectionStart, selectionEnd } = context ?? {};
-  return typeof contextText === "string" &&
-    typeof selectedText === "string" && selectedText.trim().length > 0 &&
-    Number.isInteger(selectionStart) && Number.isInteger(selectionEnd) &&
-    selectionStart >= 0 && selectionEnd <= contextText.length &&
-    contextText.slice(selectionStart, selectionEnd) === selectedText;
-}
-
-function matchAtSelection(text, candidate, context, offsets) {
-  for (let index = text.indexOf(candidate); index !== -1; index = text.indexOf(candidate, index + 1)) {
-    const start = offsets?.[index] ?? index;
-    if (start > context.selectionStart) break;
-    const endIndex = index + candidate.length;
-    const end = offsets?.[endIndex] ?? endIndex;
-    if (end >= context.selectionEnd) return context.contextText.slice(start, end);
-  }
-  return null;
-}
-
-function indexWhitespace(text) {
-  const offsets = [0];
-  const normalized = text.replace(/\s+|\S/g, (part) => {
-    // Map each normalized UTF-16 boundary back to the original text.
-    offsets.push(offsets.at(-1) + part.length);
-    return part.trim() ? part : " ";
-  });
-  return { normalized, offsets };
-}
-
 export function readOriginalSentence(content, context, fields = []) {
   let answer;
   try {
@@ -82,26 +52,14 @@ export function readOriginalSentence(content, context, fields = []) {
   if (answer?.sentence === null) {
     return { status: noSentenceReasons.has(answer.reason) ? answer.reason : "uncertain" };
   }
-  if (typeof answer?.sentence !== "string" || !answer.sentence.trim()) {
-    return { status: "invalid_output" };
-  }
-
-  const candidate = answer.sentence.trim();
-  let original = matchAtSelection(context.contextText, candidate, context);
-  if (!original) {
-    const { normalized, offsets } = indexWhitespace(context.contextText);
-    const normalizedCandidate = candidate.replace(/\s+/g, " ");
-    original = matchAtSelection(normalized, normalizedCandidate, context, offsets);
-    if (!original) {
-      return { status: normalized.includes(normalizedCandidate) ? "wrong_occurrence" : "sentence_not_in_context" };
-    }
-  }
+  const original = verifyOriginalSentence(answer?.sentence, context);
+  if (original.status !== "success") return original;
 
   const explanations = fields.map(({ id, label }) => {
     const value = answer.explanations?.[id];
     return { label, value: typeof value === "string" ? value.trim() || null : null };
   });
-  return { status: "success", sentence: original, explanations };
+  return { ...original, explanations };
 }
 
 async function requestSentence(input, context, key, signal, maxTokens) {
