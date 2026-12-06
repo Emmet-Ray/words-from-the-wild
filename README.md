@@ -45,3 +45,8 @@ Look up words as you read. Keep the context they come from.
 点击「扩大上下文重试」时，前后各可以加入至多两个同类相邻文字块，并放宽每侧的文字长度上限。
 
 这一步输出选区和周围原文，供模型识别原句。 [实现代码](content/context.js)
+
+## TODO
+
+1. UI/UX优化
+2. 使用、demo页面
