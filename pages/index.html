@@ -5,26 +5,45 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Words from the Wild</title>
     <link rel="stylesheet" href="app.css">
+    <link rel="icon" href="../assets/book-32.png" type="image/png" sizes="32x32">
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <div class="app-shell">
-      <aside class="sidebar">
-        <p class="product-name" lang="en">Words from the Wild</p>
+      <header class="masthead">
+        <a class="brand" href="#words">
+          <img src="book.svg" width="42" height="42" alt="">
+          <span>词有来处<small lang="en">Words from the Wild</small></span>
+        </a>
         <nav class="navigation" aria-label="扩展页面">
-          <a href="#words">生词本</a>
-          <a href="#settings">查询设置</a>
+          <a href="#words">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+            生词本
+          </a>
+          <a href="#settings">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h3m6 0h9M3 17h10m6 0h2"/><circle cx="9" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg>
+            查询设置
+          </a>
         </nav>
-      </aside>
+      </header>
       <main>
         <section id="words" aria-labelledby="words-title" hidden>
           <header class="page-header">
             <h1 id="words-title" tabindex="-1">生词本</h1>
+            <span id="word-count" role="status"></span>
           </header>
           <p id="word-list-status" class="feedback" role="status">正在读取生词本…</p>
           <div class="empty-library" hidden>
             <h2>暂无生词</h2>
-            <p class="help">在网页查询后点击「保存生词」，词条会出现在这里。</p>
+            <a id="setup-link" class="primary" href="#settings" hidden>设置 API Key</a>
+          </div>
+          <div class="word-sort" hidden>
+            <select id="order" aria-label="生词排序">
+              <option value="recent">最近保存</option>
+              <option value="oldest">最早保存</option>
+              <option value="alphabetical">按词排序</option>
+            </select>
+            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
           </div>
           <ul id="word-list" class="word-list" aria-label="已保存的生词" hidden></ul>
         </section>
@@ -37,18 +56,14 @@
           <form id="key-form" class="settings-card" aria-labelledby="key-title">
             <div class="settings-row">
               <div>
-                <h2 id="key-title">DeepSeek 设置</h2>
-                <p id="key-help" class="help">密钥保存在当前浏览器。</p>
-                <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">创建 API Key</a>
+                <h2 id="key-title"><label for="api-key">DeepSeek API Key</label></h2>
+                <a class="key-link" href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer" hidden>创建 API Key</a>
               </div>
               <div>
                 <fieldset disabled>
-                  <div class="key-label">
-                    <label for="api-key">API Key</label>
-                    <span id="key-state"></span>
-                  </div>
                   <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
-                         spellcheck="false" aria-describedby="key-help key-state" required>
+                         spellcheck="false" aria-describedby="key-help" required>
+                  <p id="key-help" class="feedback" hidden>查询时会将选区和上下文发送给 DeepSeek。</p>
                   <div class="actions">
                     <button type="submit" id="save-key">保存密钥</button>
                     <button type="button" id="replace-key" class="secondary" hidden>更换密钥</button>
@@ -64,24 +79,17 @@
           <form id="lookup-form" class="settings-card" aria-labelledby="fields-title">
             <fieldset disabled>
               <div class="settings-row">
-                <div>
-                  <h2 id="fields-title">解释字段</h2>
-                  <p class="help">查询结果只显示已返回的解释。</p>
-                </div>
+                <h2 id="fields-title">解释字段</h2>
                 <div>
                   <div id="explanation-presets" class="choices" role="group" aria-label="预设解释字段"></div>
                   <div id="custom-fields"></div>
-                  <button type="button" id="add-field" class="secondary">添加自定义字段</button>
+                  <button type="button" id="add-field" class="secondary">＋ 添加自定义字段</button>
                 </div>
               </div>
 
               <div class="settings-row">
-                <div>
-                  <h2><label for="additional-prompt">补充提示词</label></h2>
-                  <p id="prompt-help" class="help">指定解释的语言、格式和详细程度。</p>
-                </div>
-                <textarea id="additional-prompt" rows="3" aria-describedby="prompt-help"
-                          placeholder="用英文解释，每项最多一句话。"></textarea>
+                <h2><label for="additional-prompt">补充提示词</label></h2>
+                <textarea id="additional-prompt" rows="3"></textarea>
               </div>
 
               <div class="settings-footer">
@@ -107,15 +115,19 @@
           <li class="saved-word">
             <div class="saved-word-heading">
               <h2 data-word></h2>
-              <div class="saved-word-actions">
-                <time data-saved-at></time>
-                <button type="button" class="text-button danger" data-delete-word>删除</button>
-              </div>
+              <button type="button" class="text-button danger" data-delete-word title="删除词条">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+              </button>
             </div>
-            <h3>原文</h3>
-            <blockquote data-original></blockquote>
+            <blockquote data-original aria-label="原文"></blockquote>
             <dl data-explanations></dl>
-            <a data-source target="_blank" rel="noopener noreferrer"></a>
+            <footer>
+              <a data-source target="_blank" rel="noopener noreferrer">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14M9 6H4v14h14v-5"/></svg>
+                <span></span>
+              </a>
+              <time data-saved-at></time>
+            </footer>
           </li>
         </template>
       </main>

@@ -3,19 +3,33 @@ import { useStore } from "./database.js";
 const storeName = "savedWords";
 
 export async function saveWord(entry) {
-  // Keep the duplicate check and insert in one transaction, including across tabs.
-  const existingId = await useStore(storeName, "readwrite", (store) => {
-    const request = store.getKey(entry.id);
+  // A repeat save can supply a missing lemma without replacing the original notes.
+  let changed = false;
+  await useStore(storeName, "readwrite", (store) => {
+    const request = store.get(entry.id);
     request.onsuccess = () => {
-      if (request.result === undefined) store.add(entry);
+      const existing = request.result;
+      if (!existing) {
+        store.add(entry);
+        changed = true;
+        return;
+      }
+      const { text, selectionStart, selectionEnd } = existing.context;
+      const selected = text.slice(selectionStart, selectionEnd).toLowerCase();
+      if (existing.word.toLowerCase() === selected && entry.word !== selected) {
+        store.put({ ...existing, word: entry.word });
+        changed = true;
+      }
     };
     return request;
   });
-  return existingId === undefined;
+  return changed;
 }
 
 export async function listWords() {
   const words = await useStore(storeName, "readonly", (store) => store.getAll());
+  // Older entries stored the original casing. Keep their IDs and source text intact.
+  for (const entry of words) entry.word = entry.word.toLowerCase();
   return words.sort((first, second) => second.savedAt - first.savedAt);
 }
 

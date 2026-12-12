@@ -1,5 +1,16 @@
 export const maxContextLength = 5000;
 
+// A lemma is optional metadata, never a replacement for the actual selection.
+const singleWord = /^\p{L}[\p{L}\p{M}]*(?:[-'’]\p{L}[\p{L}\p{M}]*)*$/u;
+
+export function normalizeLemma(value, selectedText) {
+  if (typeof value !== "string" || !singleWord.test(selectedText)) return null;
+  const lemma = value.trim().toLowerCase();
+  if (!singleWord.test(lemma) || lemma === "null") return null;
+  if (/^[a-z'’-]+$/i.test(selectedText) && !/^[a-z'’-]+$/i.test(lemma)) return null;
+  return lemma;
+}
+
 export function hasValidSelection(context) {
   const { contextText, selectedText, selectionStart, selectionEnd } = context ?? {};
   return typeof contextText === "string" &&

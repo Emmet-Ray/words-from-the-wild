@@ -1,7 +1,7 @@
 import { saveWord } from "../data/words.js";
-import { hasValidSelection, maxContextLength, verifyOriginalSentence } from "./source.js";
+import { hasValidSelection, maxContextLength, normalizeLemma, verifyOriginalSentence } from "./source.js";
 
-export function createSavedWord({ context, sentence, explanations, source }, senderUrl, savedAt) {
+export function createSavedWord({ context, sentence, lemma, explanations, source }, senderUrl, savedAt) {
   if (!hasValidSelection(context) || context.contextText.length > maxContextLength ||
       !Array.isArray(explanations) || typeof source?.url !== "string") return null;
 
@@ -27,7 +27,7 @@ export function createSavedWord({ context, sentence, explanations, source }, sen
   const { selectedText, contextText, selectionStart, selectionEnd } = context;
   return {
     id: JSON.stringify([selectedText, original.sentence, page.href]),
-    word: selectedText,
+    word: normalizeLemma(lemma, selectedText) ?? selectedText.toLowerCase(),
     original: original.sentence,
     context: { text: contextText, selectionStart, selectionEnd },
     explanations: fields,
@@ -42,6 +42,6 @@ export function createSavedWord({ context, sentence, explanations, source }, sen
 export async function saveLookupResult(lookup, senderUrl) {
   const entry = createSavedWord(lookup, senderUrl, Date.now());
   if (!entry) return { status: "invalid_save" };
-  const added = await saveWord(entry);
-  return { status: added ? "saved" : "already_saved" };
+  const changed = await saveWord(entry);
+  return { status: changed ? "saved" : "already_saved" };
 }

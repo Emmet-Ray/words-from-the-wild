@@ -9,107 +9,123 @@ shadow.innerHTML = `
       all: initial;
       position: fixed;
       z-index: 2147483647;
-      color: #1f3329;
-      font: 14px/1.5 system-ui, sans-serif;
+      color: #193a33;
+      font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+      text-align: left;
     }
 
-    :host([hidden]) { display: none; }
+    :host([hidden]), [hidden] { display: none !important; }
+    * { box-sizing: border-box; }
 
     button {
-      padding: 5px 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 14px;
       border: 0;
-      border-radius: 5px;
-      background: #284936;
+      border-radius: 8px;
+      background: #176555;
       color: #fff;
       cursor: pointer;
-      font: 600 13px/1.5 system-ui, sans-serif;
+      font: 600 14px/1.5 system-ui, sans-serif;
     }
 
-    button:focus-visible,
-    section:focus-visible {
-      outline: 2px solid #284936;
-      outline-offset: 3px;
+    button:hover { background: #104d41; }
+    button:disabled { opacity: .65; cursor: default; }
+    :focus-visible { outline: 2px solid #176555; outline-offset: 2px; }
+
+    svg {
+      width: 17px;
+      height: 17px;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      fill: none;
     }
+
+    #query { border-radius: 18px; box-shadow: 0 2px 10px #103f3833; }
 
     section {
-      box-sizing: border-box;
-      width: min(320px, calc(100vw - 16px));
-      max-height: min(340px, 65vh);
+      display: flex;
+      flex-direction: column;
+      width: min(368px, calc(100vw - 20px));
+      max-height: min(440px, 70vh);
       overflow: auto;
-      padding: 10px 12px;
-      border: 1px solid #a6baa9;
-      border-radius: 6px;
-      background: #f0f4ed;
-      box-shadow: 0 3px 12px #1f33292b;
-    }
-
-    #lookup-status {
-      margin: 0;
+      padding: 16px 18px;
+      border: 1px solid #d7e3dc;
+      border-radius: 15px;
+      background: #fff;
+      box-shadow: 0 6px 30px #103f3829, 0 2px 6px #103f3814;
       overflow-wrap: anywhere;
+      overscroll-behavior: contain;
     }
 
-    #explanations {
+    header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    h2 {
       margin: 0;
-      overflow-wrap: anywhere;
+      font: 600 23px/1.3 Georgia, "Songti SC", serif;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
     }
 
-    #explanations > div + div {
-      margin-top: 6px;
-    }
-
-    #explanations dt {
-      font-weight: 700;
-    }
-
-    #explanations dd {
-      margin: 0;
-      white-space: pre-wrap;
-    }
-
-    #open-lookup-settings,
-    #retry-lookup {
-      margin-top: 6px;
-      padding: 0;
+    #close {
+      flex: none;
+      padding: 7px;
+      margin-right: -6px;
       background: transparent;
-      color: #284936;
-      text-decoration: underline;
+      color: #536961;
     }
 
-    #save-word {
-      margin-top: 9px;
-      border: 1px solid #91a995;
-      background: transparent;
-      color: #284936;
-    }
+    #close:hover { background: #e6f1eb; }
+    #result { min-height: 48px; overflow: auto; }
+    #lookup-status, dl, dd, p { margin: 0; }
+    #lookup-status { color: #536961; }
+    dl > div + div { margin-top: 10px; }
+    dt { color: #536961; font-size: 13px; }
+    dd { margin-top: 1px; white-space: pre-wrap; font-size: 15px; }
 
-    #save-word:disabled {
-      opacity: 0.65;
-      cursor: default;
-    }
-
-    #save-status {
-      margin: 6px 0 0;
-      color: #475c4e;
-      font-size: 13px;
-    }
-
-    #save-status:empty { margin: 0; }
+    footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    footer:has(button:not([hidden]), #save-status:not(:empty)) { margin-top: 14px; }
+    #save-status { color: #176555; font-size: 13px; }
   </style>
-  <button type="button" aria-controls="preview" aria-expanded="false">查询</button>
+  <button type="button" id="query" aria-controls="preview" aria-expanded="false">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>查询
+  </button>
   <section id="preview" aria-label="查询结果" tabindex="-1" hidden>
-    <div aria-live="polite">
+    <header>
+      <h2 dir="auto"></h2>
+      <button type="button" id="close" aria-label="关闭查询结果" title="关闭 (Esc)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg>
+      </button>
+    </header>
+    <div id="result" aria-live="polite">
       <p id="lookup-status"></p>
       <dl id="explanations" aria-label="解释字段" hidden></dl>
     </div>
-    <button type="button" id="open-lookup-settings" hidden>查询设置</button>
-    <button type="button" id="retry-lookup" hidden>重新识别</button>
-    <button type="button" id="save-word" hidden>保存生词</button>
-    <p id="save-status" role="status"></p>
+    <footer>
+      <button type="button" id="open-lookup-settings" hidden>查询设置</button>
+      <button type="button" id="retry-lookup" hidden>重新识别</button>
+      <button type="button" id="save-word" hidden>保存生词</button>
+      <p id="save-status" role="status"></p>
+    </footer>
   </section>
 `;
 document.documentElement.append(widget);
 
-const queryButton = shadow.querySelector("button");
+const queryButton = shadow.querySelector("#query");
+const closeButton = shadow.querySelector("#close");
+const heading = shadow.querySelector("h2");
+const resultBody = shadow.querySelector("#result");
 const preview = shadow.querySelector("#preview");
 const lookupStatus = shadow.querySelector("#lookup-status");
 const explanations = shadow.querySelector("#explanations");
@@ -186,12 +202,19 @@ function positionWidget() {
   widget.hidden = outsideViewport || (!rect.width && !rect.height);
   if (widget.hidden) return;
 
+  const below = rect.bottom + gap;
+  const roomBelow = height - below - gap;
+  const roomAbove = rect.top - gap * 2;
+  if (!preview.hidden) {
+    // Keep actions reachable when a long result would otherwise cover the selection.
+    const room = Math.max(roomAbove, roomBelow);
+    preview.style.maxHeight = `min(440px, 70vh, ${Math.max(200, room)}px)`;
+  }
   const anchorLeft = preview.hidden ? rect.right - queryButton.offsetWidth : rect.left;
   const maxLeft = width - widget.offsetWidth - gap;
   const left = Math.max(gap, Math.min(anchorLeft, maxLeft));
-  const below = rect.bottom + gap;
-  const top = below + widget.offsetHeight <= height
-    ? below
+  const top = widget.offsetHeight <= roomBelow || roomBelow >= roomAbove
+    ? Math.min(below, height - widget.offsetHeight - gap)
     : Math.max(gap, rect.top - widget.offsetHeight - gap);
 
   widget.style.left = `${left}px`;
@@ -272,11 +295,13 @@ function showLookupResult(result, context, source) {
   const needsContext = result?.status === "insufficient_context";
   showExplanations(success ? result.explanations ?? [] : []);
   if (success && explanations.hidden) {
-    setPreviewOpen(false);
+    lookupStatus.textContent = "没有可显示的解释，请调整查询设置后重试。";
+    settingsButton.hidden = false;
     return;
   }
   if (success) {
-    saveDraft = { context, sentence: result.sentence, explanations: result.explanations, source };
+    const { sentence, lemma, explanations: fields } = result;
+    saveDraft = { context, sentence, lemma, explanations: fields, source };
     saveButton.hidden = false;
   }
   lookupStatus.hidden = success;
@@ -312,6 +337,7 @@ function showExplanations(fields) {
 async function requestLookup(context) {
   const request = ++lookupRequest;
   const source = { url: location.href, title: document.title };
+  heading.textContent = context.selectedText;
   lookupStatus.hidden = false;
   lookupStatus.textContent = "正在查询…";
   showExplanations([]);
@@ -320,6 +346,7 @@ async function requestLookup(context) {
   retryContext = null;
   resetSave();
   preview.scrollTop = 0;
+  resultBody.scrollTop = 0;
   positionWidget();
 
   let result;
@@ -340,6 +367,9 @@ function resetSave() {
   saveButton.textContent = "保存生词";
   saveStatus.textContent = "";
 }
+
+closeButton.addEventListener("pointerdown", (event) => event.preventDefault());
+closeButton.addEventListener("click", clearSelection);
 
 saveButton.addEventListener("pointerdown", (event) => event.preventDefault());
 saveButton.addEventListener("click", async (event) => {
@@ -377,7 +407,7 @@ settingsButton.addEventListener("click", async (event) => {
   } catch {
     // An older content script can no longer reach the extension after a reload.
   }
-  lookupStatus.textContent = "请点击工具栏扩展图标，再从左侧打开「查询设置」。";
+  lookupStatus.textContent = "请点击工具栏扩展图标，再打开「查询设置」。";
 });
 
 // Keep the original selection while interacting with the popup.
@@ -396,6 +426,7 @@ queryButton.addEventListener("click", (event) => {
   if (context) {
     void requestLookup(context);
   } else {
+    heading.textContent = "查询";
     showLookupResult({ status: "invalid_selection" });
     positionWidget();
   }

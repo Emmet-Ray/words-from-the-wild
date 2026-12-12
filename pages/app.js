@@ -10,7 +10,7 @@ const optionsOnly = new URLSearchParams(location.search).has("options");
 document.querySelector(".app-shell").classList.toggle("options-only", optionsOnly);
 
 function showPage() {
-  const id = !optionsOnly && location.hash === "#words" ? "words" : "settings";
+  const id = optionsOnly || location.hash === "#settings" ? "settings" : "words";
   for (const page of pages) page.hidden = page.id !== id;
   for (const link of links) {
     if (link.hash === `#${id}`) link.setAttribute("aria-current", "page");

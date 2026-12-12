@@ -3,7 +3,8 @@ import { clearDeepSeekApiKey, readDeepSeekApiKey, saveDeepSeekApiKey } from "../
 const form = document.querySelector("#key-form");
 const fields = form.querySelector("fieldset");
 const keyInput = document.querySelector("#api-key");
-const keyState = document.querySelector("#key-state");
+const keyHelp = document.querySelector("#key-help");
+const keyLink = document.querySelector(".key-link");
 const saveButton = document.querySelector("#save-key");
 const replaceButton = document.querySelector("#replace-key");
 const cancelButton = document.querySelector("#cancel-key");
@@ -16,7 +17,8 @@ function setKeyEditor(editing) {
   keyInput.value = "";
   keyInput.readOnly = !editing;
   keyInput.required = editing;
-  keyInput.placeholder = editing ? "输入 DeepSeek API Key" : "••••••••••••";
+  keyInput.placeholder = editing ? "" : "••••••••••••";
+  keyHelp.hidden = keyLink.hidden = !editing;
   saveButton.hidden = !editing;
   replaceButton.hidden = editing;
   cancelButton.hidden = !configured || !editing;
@@ -25,7 +27,7 @@ function setKeyEditor(editing) {
 
 function showKeyState(hasKey) {
   configured = hasKey;
-  keyState.textContent = configured ? "已设置" : "未设置";
+  document.querySelector("#setup-link").hidden = configured;
   setKeyEditor(!configured);
 }
 
@@ -44,7 +46,7 @@ async function changeKey(action, hasKey) {
   try {
     await action();
     showKeyState(hasKey);
-    status.textContent = hasKey ? "已保存 DeepSeek API Key。" : "已清除 DeepSeek API Key。";
+    status.textContent = hasKey ? "已保存" : "已清除";
   } catch {
     status.textContent = "无法更新设置。请重试。";
   } finally {
@@ -79,7 +81,9 @@ cancelButton.addEventListener("click", () => {
 });
 
 clearButton.addEventListener("click", () => {
-  void changeKey(clearDeepSeekApiKey, false);
+  if (window.confirm("清除当前密钥？")) {
+    void changeKey(clearDeepSeekApiKey, false);
+  }
 });
 
 void loadKeyState();

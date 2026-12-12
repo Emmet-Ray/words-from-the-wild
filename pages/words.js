@@ -1,12 +1,17 @@
 import { deleteWord, listWords } from "../data/words.js";
+import { renderOriginal } from "./original.js";
+import { sortWords } from "./sort-words.js";
 
+const sortControl = document.querySelector(".word-sort");
+const order = document.querySelector("#order");
+const count = document.querySelector("#word-count");
 const list = document.querySelector("#word-list");
 const emptyState = document.querySelector(".empty-library");
 const status = document.querySelector("#word-list-status");
 const template = document.querySelector("#saved-word-template");
 const dateFormat = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
-let displayedIds = [];
+let entries = null;
 let loadId = 0;
 
 function renderWord(entry) {
@@ -22,7 +27,8 @@ function renderWord(entry) {
   deleteButton.setAttribute("aria-label", `删除「${entry.word}」`);
   deleteButton.addEventListener("click", () => void removeEntry(entry, deleteButton));
 
-  item.querySelector("[data-original]").textContent = entry.original;
+  const { text, selectionStart, selectionEnd } = entry.context;
+  renderOriginal(item.querySelector("[data-original]"), entry.original, text, selectionStart, selectionEnd, entry.word);
 
   const contextual = entry.explanations.filter(({ label }) => label === "上下文释义");
   const others = entry.explanations.filter(({ label }) => label !== "上下文释义");
@@ -37,20 +43,23 @@ function renderWord(entry) {
 
   const source = item.querySelector("[data-source]");
   source.href = entry.source.url;
-  source.textContent = entry.source.title;
+  source.querySelector("span").textContent = entry.source.title;
+  source.title = entry.source.title;
   return item;
 }
 
 async function removeEntry(entry, button) {
   if (!window.confirm(`删除「${entry.word}」的这条记录？`)) return;
 
+  const index = Array.from(list.children).indexOf(button.closest("li"));
   const restoreFocus = document.activeElement === button;
   button.disabled = true;
   try {
     await deleteWord(entry.id);
     await refreshWords();
     if (restoreFocus && !button.isConnected && !list.closest("#words").hidden) {
-      document.querySelector("#words-title").focus({ preventScroll: true });
+      const next = list.children[index] ?? list.lastElementChild;
+      (next?.querySelector("[data-delete-word]") ?? document.querySelector("#words-title")).focus();
     }
   } catch {
     status.textContent = "删除失败，请重试。";
@@ -59,22 +68,36 @@ async function removeEntry(entry, button) {
   }
 }
 
+function renderList() {
+  if (!entries) return;
+  const empty = entries.length === 0;
+  sortControl.hidden = empty;
+  emptyState.hidden = !empty;
+  list.hidden = empty;
+  count.textContent = empty ? "" : `${entries.length} 条`;
+  status.textContent = "";
+  const cards = document.createDocumentFragment();
+  for (const word of sortWords(entries, order.value)) cards.append(renderWord(word));
+  list.replaceChildren(cards);
+}
+
+order.addEventListener("change", renderList);
+
 export async function refreshWords() {
   const currentLoad = ++loadId;
   try {
     const words = await listWords();
     if (currentLoad !== loadId) return;
-
-    if (words.length !== displayedIds.length || words.some(({ id }, index) => id !== displayedIds[index])) {
-      const cards = document.createDocumentFragment();
-      for (const word of words) cards.append(renderWord(word));
-      list.replaceChildren(cards);
-      displayedIds = words.map(({ id }) => id);
-    }
-    emptyState.hidden = words.length > 0;
-    list.hidden = words.length === 0;
-    status.textContent = "";
+    if (entries?.length === words.length &&
+        words.every(({ id, savedAt, word }, i) =>
+          id === entries[i].id && savedAt === entries[i].savedAt && word === entries[i].word)) return;
+    entries = words;
+    renderList();
   } catch {
-    if (currentLoad === loadId) status.textContent = "无法读取生词本，请刷新后重试。";
+    if (currentLoad !== loadId) return;
+    entries = null;
+    sortControl.hidden = list.hidden = emptyState.hidden = true;
+    count.textContent = "";
+    status.textContent = "无法读取生词本，请刷新后重试。";
   }
 }

@@ -12,7 +12,7 @@ const context = {
 test("accepts the original sentence containing the exact selection", () => {
   const answer = JSON.stringify({ sentence: "Turn on the light." });
   assert.deepEqual(readOriginalSentence(answer, context), {
-    status: "success", sentence: "Turn on the light.", explanations: [],
+    status: "success", sentence: "Turn on the light.", lemma: null, explanations: [],
   });
 });
 
@@ -30,7 +30,7 @@ test("checks the occurrence at the selection when an entire sentence repeats", (
     contextText,
     selectionStart,
     selectionEnd: selectionStart + "light".length,
-  }), { status: "success", sentence, explanations: [] });
+  }), { status: "success", sentence, lemma: null, explanations: [] });
 });
 
 test("accepts equivalent whitespace and returns the original page text", () => {
@@ -42,7 +42,7 @@ test("accepts equivalent whitespace and returns the original page text", () => {
     contextText,
     selectionStart,
     selectionEnd: selectionStart + "light".length,
-  }), { status: "success", sentence: original, explanations: [] });
+  }), { status: "success", sentence: original, lemma: null, explanations: [] });
 });
 
 test("rejects changed punctuation, a partial selection, and unusable JSON", () => {
