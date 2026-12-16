@@ -30,6 +30,12 @@ proper names, abbreviations, non-words or uncertainty. Never alter "sentence".
 For each item in "fields", explain the selected text as used in that source span.
 Use the field's id as the key in "explanations", and return a concise string
 or null if that field is not applicable. Do not add unsolicited fields.
+For requested "meaning" and "contextual_meaning" fields, always return text,
+even when lemma is null. For possible typos, slang or coined words, infer the
+likely sense from context and explicitly flag uncertainty. If there is too
+little evidence, explain that briefly instead of inventing a definition.
+Keep the original spelling in "sentence". Other fields such as synonyms and
+antonyms may still be null.
 Use each field's label and instructions, and follow "additionalPrompt" for
 explanation language, formatting, and detail. User preferences can override
 language defaults. The JSON shape and verbatim source requirements still apply.
@@ -48,7 +54,7 @@ If the boundaries are otherwise unclear, return {"sentence":null,"reason":"uncer
 `;
 
 const noSentenceReasons = new Set(["insufficient_context", "spans_sentences", "uncertain"]);
-const retryableReplies = new Set(["invalid_output", "truncated_output"]);
+const retryableReplies = new Set(["invalid_output", "truncated_output", "empty_explanations"]);
 
 export function readOriginalSentence(content, context, fields = []) {
   let answer;
@@ -67,6 +73,9 @@ export function readOriginalSentence(content, context, fields = []) {
     const value = answer.explanations?.[id];
     return { label, value: typeof value === "string" ? value.trim() || null : null };
   });
+  if (fields.length && !explanations.some(({ value }) => value)) {
+    return { status: "empty_explanations" };
+  }
   const lemma = normalizeLemma(answer.lemma, context.selectedText);
   return { ...original, lemma, explanations };
 }

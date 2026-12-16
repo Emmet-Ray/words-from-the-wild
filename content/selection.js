@@ -151,6 +151,7 @@ const lookupMessages = {
   timeout: "DeepSeek 响应超时，请稍后重试。",
   network_error: "无法连接 DeepSeek，请检查网络后重试。",
   invalid_output: "DeepSeek 未返回可读取的原句。",
+  empty_explanations: "DeepSeek 没有返回可显示的释义，请重新查询。",
   truncated_output: "DeepSeek 返回的原句被截断。",
   wrong_occurrence: "DeepSeek 返回的句子没有覆盖你选中的位置。",
   sentence_not_in_context: "DeepSeek 返回的句子与网页原文不符。",
@@ -162,7 +163,7 @@ const lookupMessages = {
 
 const retryableStatuses = new Set([
   "timeout", "network_error", "invalid_output", "truncated_output",
-  "wrong_occurrence", "sentence_not_in_context", "uncertain",
+  "wrong_occurrence", "sentence_not_in_context", "uncertain", "empty_explanations",
 ]);
 
 const deepSeekErrors = {
@@ -294,11 +295,6 @@ function showLookupResult(result, context, source) {
   const apiError = result?.status === "api_error";
   const needsContext = result?.status === "insufficient_context";
   showExplanations(success ? result.explanations ?? [] : []);
-  if (success && explanations.hidden) {
-    lookupStatus.textContent = "没有可显示的解释，请调整查询设置后重试。";
-    settingsButton.hidden = false;
-    return;
-  }
   if (success) {
     const { sentence, lemma, explanations: fields } = result;
     saveDraft = { context, sentence, lemma, explanations: fields, source };
@@ -315,6 +311,7 @@ function showLookupResult(result, context, source) {
   retryContext = contextForRetry(result, context);
   retryButton.hidden = !retryContext;
   retryButton.textContent = needsContext ? "扩大上下文重试" : "重新识别";
+  if (result?.status === "empty_explanations") retryButton.textContent = "重新查询";
   if (needsContext && !retryContext) {
     lookupStatus.textContent += " 选区附近没有更多可用正文，请换一个选区。";
   }
