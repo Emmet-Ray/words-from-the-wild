@@ -8,6 +8,9 @@ shadow.innerHTML = `
     :host {
       all: initial;
       position: fixed;
+      inset: 0 auto auto 0;
+      width: 0;
+      height: 0;
       z-index: 2147483647;
       color: #193a33;
       font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
@@ -44,7 +47,8 @@ shadow.innerHTML = `
       fill: none;
     }
 
-    #query { border-radius: 18px; box-shadow: 0 2px 10px #103f3833; }
+    #query, #preview { position: fixed; }
+    #query { z-index: 1; white-space: nowrap; border-radius: 18px; box-shadow: 0 2px 10px #103f3833; }
 
     section {
       display: flex;
@@ -67,7 +71,12 @@ shadow.innerHTML = `
       justify-content: space-between;
       gap: 10px;
       margin-bottom: 10px;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
     }
+
+    header:active { cursor: grabbing; }
 
     h2 {
       margin: 0;
@@ -87,7 +96,7 @@ shadow.innerHTML = `
     }
 
     #close:hover { background: #e6f1eb; }
-    #result { min-height: 48px; overflow: auto; }
+    #result { min-height: 48px; overflow: auto; user-select: text; }
     #lookup-status, dl, dd, p { margin: 0; }
     #lookup-status { color: #536961; }
     dl > div + div { margin-top: 10px; }
@@ -102,7 +111,7 @@ shadow.innerHTML = `
     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>查询
   </button>
   <section id="preview" aria-label="查询结果" tabindex="-1" hidden>
-    <header>
+    <header title="按住拖动卡片">
       <h2 dir="auto"></h2>
       <button type="button" id="close" aria-label="关闭查询结果" title="关闭 (Esc)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg>
@@ -123,6 +132,7 @@ shadow.innerHTML = `
 document.documentElement.append(widget);
 
 const queryButton = shadow.querySelector("#query");
+const header = shadow.querySelector("header");
 const closeButton = shadow.querySelector("#close");
 const heading = shadow.querySelector("h2");
 const resultBody = shadow.querySelector("#result");
@@ -139,6 +149,9 @@ let selectedRange = null;
 let capturedSelection = null;
 let selecting = false;
 let updateFrame = 0;
+// Only the pending query button follows a live selection.
+let lookup = null;
+let drag = null;
 let lookupRequest = 0;
 let retryContext = null;
 let saveDraft = null;
@@ -173,20 +186,7 @@ const deepSeekErrors = {
   429: "DeepSeek 请求过于频繁，请稍后重试。",
 };
 
-function setPreviewOpen(open) {
-  const returnFocus = !open && preview.contains(shadow.activeElement);
-  if (!open) {
-    lookupRequest += 1;
-    retryContext = null;
-    resetSave();
-  }
-  preview.hidden = !open;
-  queryButton.hidden = open;
-  queryButton.setAttribute("aria-expanded", String(open));
-  if (returnFocus && !widget.hidden) queryButton.focus({ preventScroll: true });
-}
-
-// Dynamic text may disappear before the user clicks Query or retries.
+// Dynamic text may disappear before the user clicks Query.
 function showCapturedSelection(range, { context, source, container, onDismiss }) {
   clearSelection();
   selecting = false;
@@ -201,46 +201,109 @@ function clearSelection(event) {
   const dismissed = capturedSelection;
   capturedSelection = null;
   selectedRange = null;
-  widget.hidden = true;
-  setPreviewOpen(false);
+  queryButton.hidden = true;
+  widget.hidden = !lookup;
   dismissed?.onDismiss(event);
 }
 
-function positionWidget() {
-  if (!selectedRange) return;
+function closeLookup(event) {
+  clearSelection(event);
+  const closed = lookup;
+  lookup = null;
+  lookupRequest++;
+  retryContext = null;
+  resetSave();
+  stopDrag();
+  preview.hidden = true;
+  widget.hidden = true;
+  queryButton.setAttribute("aria-expanded", "false");
+  closed?.onDismiss?.(event);
+}
 
+function selectionBounds() {
   let rect = selectedRange.getBoundingClientRect();
   if (capturedSelection) {
     if (rect.width) capturedSelection.rect = rect;
     else rect = capturedSelection.rect;
   }
-  const { clientWidth: width, clientHeight: height } = document.documentElement;
-  const outsideViewport = rect.bottom <= 0 || rect.top >= height ||
-    rect.right <= 0 || rect.left >= width;
-  widget.hidden = outsideViewport || (!rect.width && !rect.height);
-  if (widget.hidden) return;
-
   const container = capturedSelection?.container;
   const bounds = container?.isConnected ? container.getBoundingClientRect() : rect;
-  const below = bounds.bottom + gap;
-  const roomBelow = height - below - gap;
-  const roomAbove = bounds.top - gap * 2;
-  if (!preview.hidden) {
-    // Keep actions reachable when a long result would otherwise cover the selection.
-    const room = Math.max(roomAbove, roomBelow);
-    preview.style.maxHeight = `min(440px, 70vh, ${Math.max(200, room)}px)`;
-  }
-  const anchorLeft = preview.hidden ? rect.right - queryButton.offsetWidth : rect.left;
-  const maxLeft = width - widget.offsetWidth - gap;
-  const left = Math.max(gap, Math.min(anchorLeft, maxLeft));
-  const preferAbove = container && widget.offsetHeight <= roomAbove;
-  const top = !preferAbove && (widget.offsetHeight <= roomBelow || roomBelow >= roomAbove)
-    ? Math.min(below, height - widget.offsetHeight - gap)
-    : Math.max(gap, bounds.top - widget.offsetHeight - gap);
-
-  widget.style.left = `${left}px`;
-  widget.style.top = `${top}px`;
+  return { rect, top: bounds.top, bottom: bounds.bottom, preferAbove: !!container };
 }
+
+function place(element, left, top) {
+  const { clientWidth, clientHeight } = document.documentElement;
+  const maxLeft = clientWidth - element.offsetWidth - gap;
+  const maxTop = clientHeight - element.offsetHeight - gap;
+  left = Math.max(gap, Math.min(left, maxLeft));
+  top = Math.max(gap, Math.min(top, maxTop));
+  element.style.left = `${left}px`;
+  element.style.top = `${top}px`;
+  return { left, top };
+}
+
+function positionWidget() {
+  if (!selectedRange) return;
+  const { rect, top, bottom, preferAbove } = selectionBounds();
+  const { clientWidth: width, clientHeight: height } = document.documentElement;
+  const outside = rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width;
+  queryButton.hidden = outside || (!rect.width && !rect.height);
+  widget.hidden = queryButton.hidden && !lookup;
+  if (queryButton.hidden) return;
+
+  const above = top - gap - queryButton.offsetHeight;
+  const below = bottom + gap;
+  const fitsBelow = below + queryButton.offsetHeight <= height - gap;
+  const useAbove = above >= gap && (preferAbove || !fitsBelow);
+  const left = rect.right - queryButton.offsetWidth;
+  let y = useAbove ? above : below;
+  if (lookup && above >= gap && fitsBelow) {
+    // Adjacent words often put the next query button on the card's header.
+    const card = preview.getBoundingClientRect();
+    if (left < card.right && rect.right > card.left &&
+        y < card.bottom && y + queryButton.offsetHeight > card.top) {
+      y = useAbove ? below : above;
+    }
+  }
+  place(queryButton, left, y);
+}
+
+function positionPreview() {
+  if (!lookup) return;
+  if (lookup.position) {
+    preview.style.maxHeight = "";
+    lookup.position = place(preview, lookup.position.left, lookup.position.top);
+    return;
+  }
+
+  // Use the selection's position at query time, even if the page has scrolled.
+  const { rect, top, bottom, preferAbove } = lookup.anchor;
+  const roomBelow = document.documentElement.clientHeight - bottom - gap * 2;
+  const roomAbove = top - gap * 2;
+  preview.style.maxHeight = `min(440px, 70vh, ${Math.max(200, roomAbove, roomBelow)}px)`;
+  const above = (preferAbove && preview.offsetHeight <= roomAbove) ||
+    (preview.offsetHeight > roomBelow && roomAbove > roomBelow);
+  place(preview, rect.left, above ? top - gap - preview.offsetHeight : bottom + gap);
+}
+
+function stopDrag() {
+  if (drag && header.hasPointerCapture(drag.id)) header.releasePointerCapture(drag.id);
+  drag = null;
+}
+
+header.addEventListener("pointerdown", (event) => {
+  if (!event.isPrimary || event.button !== 0 || event.target.closest("button") || !lookup) return;
+  event.preventDefault();
+  const rect = preview.getBoundingClientRect();
+  header.setPointerCapture(event.pointerId);
+  drag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+});
+header.addEventListener("pointermove", (event) => {
+  if (drag?.id !== event.pointerId || !lookup) return;
+  lookup.position = { left: event.clientX - drag.dx, top: event.clientY - drag.dy };
+  positionPreview();
+});
+header.addEventListener("lostpointercapture", stopDrag);
 
 function updateSelection() {
   const selection = window.getSelection();
@@ -260,7 +323,6 @@ function updateSelection() {
       range.endOffset === selectedRange.endOffset) return;
 
   selectedRange = range.cloneRange();
-  setPreviewOpen(false);
   positionWidget();
 }
 
@@ -286,16 +348,25 @@ function finishSelection(event) {
 
 window.addEventListener("pointerup", finishSelection, true);
 window.addEventListener("pointercancel", finishSelection, true);
-window.addEventListener("blur", () => { selecting = false; });
+window.addEventListener("blur", () => { selecting = false; stopDrag(); });
 document.addEventListener("selectionchange", scheduleSelectionUpdate);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape") clearSelection();
-});
+  if (event.key === "Escape" && !widget.hidden) closeLookup(event);
+}, true);
 window.addEventListener("scroll", positionWidget, true);
-window.addEventListener("resize", positionWidget);
-document.addEventListener("fullscreenchange", () => {
-  (document.fullscreenElement ?? document.documentElement).append(widget);
+window.addEventListener("pagehide", closeLookup);
+window.navigation?.addEventListener("currententrychange", (event) => {
+  if (event.from?.url && new URL(event.from.url).pathname !== location.pathname) closeLookup();
+});
+function reposition() {
+  positionPreview();
   positionWidget();
+}
+window.addEventListener("resize", reposition);
+document.addEventListener("fullscreenchange", () => {
+  stopDrag();
+  (document.fullscreenElement ?? document.documentElement).append(widget);
+  reposition();
 });
 // In fullscreen the popover lives inside the player.
 for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
@@ -304,8 +375,8 @@ for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
 
 function contextForRetry(result, context) {
   if (!context) return null;
-  if (result?.status === "insufficient_context" && selectedRange && !capturedSelection) {
-    const expanded = captureSelectionContext(selectedRange, { expanded: true });
+  if (result?.status === "insufficient_context") {
+    const expanded = lookup.expanded;
     return expanded && expanded.selectedText === context.selectedText &&
       (expanded.contextText !== context.contextText || expanded.selectionStart !== context.selectionStart)
       ? expanded
@@ -361,7 +432,7 @@ function showExplanations(fields) {
 
 async function requestLookup(context) {
   const request = ++lookupRequest;
-  const source = capturedSelection?.source ?? { url: location.href, title: document.title };
+  const source = lookup.source;
   heading.textContent = context.selectedText;
   lookupStatus.hidden = false;
   lookupStatus.textContent = "正在查询…";
@@ -372,7 +443,7 @@ async function requestLookup(context) {
   resetSave();
   preview.scrollTop = 0;
   resultBody.scrollTop = 0;
-  positionWidget();
+  positionPreview();
 
   let result;
   try {
@@ -382,7 +453,7 @@ async function requestLookup(context) {
   }
   if (request !== lookupRequest) return;
   showLookupResult(result, context, source);
-  positionWidget();
+  positionPreview();
 }
 
 function resetSave() {
@@ -394,7 +465,7 @@ function resetSave() {
 }
 
 closeButton.addEventListener("pointerdown", (event) => event.preventDefault());
-closeButton.addEventListener("click", clearSelection);
+closeButton.addEventListener("click", closeLookup);
 
 saveButton.addEventListener("pointerdown", (event) => event.preventDefault());
 saveButton.addEventListener("click", async (event) => {
@@ -420,7 +491,7 @@ saveButton.addEventListener("click", async (event) => {
     saveButton.textContent = "保存生词";
     saveStatus.textContent = "保存失败，请重试。";
   }
-  positionWidget();
+  positionPreview();
 });
 
 settingsButton.addEventListener("pointerdown", (event) => event.preventDefault());
@@ -443,17 +514,35 @@ retryButton.addEventListener("click", (event) => {
 
 queryButton.addEventListener("pointerdown", (event) => event.preventDefault());
 queryButton.addEventListener("click", (event) => {
-  if (!event.isTrusted) return;
+  if (event.isTrusted && selectedRange) openLookup();
+});
 
-  const context = capturedSelection?.context ?? (selectedRange && captureSelectionContext(selectedRange));
+function openLookup() {
+  const context = capturedSelection?.context ?? captureSelectionContext(selectedRange);
   const moveFocus = shadow.activeElement === queryButton;
-  setPreviewOpen(true);
+  const previous = lookup;
+  lookup = {
+    anchor: selectionBounds(),
+    position: previous?.position,
+    source: capturedSelection?.source ?? { url: location.href, title: document.title },
+    expanded: !capturedSelection && context
+      ? captureSelectionContext(selectedRange, { expanded: true }) : null,
+    onDismiss: capturedSelection?.onDismiss,
+  };
+  // Transfer the caption pause to the card before discarding the query button.
+  capturedSelection = null;
+  clearSelection();
+  previous?.onDismiss?.();
+  preview.hidden = false;
+  queryButton.setAttribute("aria-expanded", "true");
   if (context) {
     void requestLookup(context);
   } else {
+    lookupRequest++;
+    resetSave();
     heading.textContent = "查询";
     showLookupResult({ status: "invalid_selection" });
-    positionWidget();
+    positionPreview();
   }
   if (moveFocus) preview.focus({ preventScroll: true });
-});
+}

@@ -135,7 +135,7 @@ function enableYouTubeCaptions() {
   function cancelSelection() {
     const pinned = active?.pinned;
     release(false);
-    if (pinned) clearSelection();
+    if (pinned && capturedSelection) clearSelection();
   }
 
   function reset() {
@@ -143,7 +143,10 @@ function enableYouTubeCaptions() {
     cancelSelection();
   }
 
-  document.addEventListener("yt-navigate-start", reset);
+  document.addEventListener("yt-navigate-start", () => {
+    reset();
+    closeLookup();
+  });
   document.addEventListener("emptied", ({ target }) => {
     if (target === currentVideo) reset();
   }, true);
@@ -202,10 +205,9 @@ function enableYouTubeCaptions() {
     if (!word) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    const session = active;
-    session.pinned = false;
+    // A previous card may still own its dismissal callback on this same video.
+    active = { ...active, pinned: false, anchor: word };
     clearSelection();
-    session.anchor = word;
     mark(word);
   }, true);
 

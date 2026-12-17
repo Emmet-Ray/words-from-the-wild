@@ -87,6 +87,37 @@ clearSelection();
 check("原本暂停时不自动播放", paused);
 const caption = readCaption(root);
 check("拼接跨标签单词", caption.words.at(-1).range.toString() === "busted");
+
+function queryCaption(word) {
+  pointer("pointerdown", 1, word);
+  pointer("pointerup", 1, word);
+  openLookup();
+}
+
+paused = false;
+queryCaption("light");
+document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, isPrimary: true }));
+document.body.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, isPrimary: true }));
+check("点击卡片外仍保留字幕查询和暂停状态", paused && !preview.hidden && !widget.hidden);
+queryCaption("isn't");
+check("改查同一视频的其他词不会恢复播放", paused && heading.textContent === "isn't");
+closeButton.click();
+check("直接关闭字幕查询恢复原来的播放状态", !paused && widget.hidden);
+
+queryCaption("light");
+paused = false;
+video.dispatchEvent(new Event("play"));
+check("手动播放后查询保留，解除字幕高亮", !preview.hidden && !widget.hidden &&
+  !CSS.highlights.has("words-from-the-wild"));
+paused = true;
+document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+check("用户再次暂停后关闭卡片不会恢复播放", paused && widget.hidden);
+queryCaption("light");
+video.dispatchEvent(new Event("seeking"));
+check("快进快退时保留已查询的卡片", !preview.hidden && !widget.hidden);
+document.dispatchEvent(new Event("yt-navigate-start"));
+check("离开视频关闭查询卡片", preview.hidden && widget.hidden && paused);
+
 // Exercise the early caption listener through the same boundary as the page.
 const originalUrl = location.href;
 history.replaceState(null, "", "?v=test");
