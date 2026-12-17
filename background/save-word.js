@@ -1,4 +1,6 @@
-import { saveWord } from "../data/words.js";
+import { forgetCachedLookup } from "../data/lookup-cache.js";
+import { normalizeSpace, occurrence } from "../data/occurrence.js";
+import { saveWord, updateExplanations } from "../data/words.js";
 import { hasValidSelection, maxContextLength, normalizeLemma, verifyOriginalSentence } from "./source.js";
 
 export function createSavedWord({ context, sentence, lemma, explanations, source }, senderUrl, savedAt) {
@@ -25,8 +27,14 @@ export function createSavedWord({ context, sentence, lemma, explanations, source
     return null;
   }
   const { selectedText, contextText, selectionStart, selectionEnd } = context;
+  const key = [selectedText, original.sentence, page.href];
+  // Existing IDs did not distinguish two uses of the same word in one sentence.
+  if (original.sentence.indexOf(selectedText) !== original.sentence.lastIndexOf(selectedText)) {
+    key.push(occurrence(original.sentence, context).before.length);
+  }
   return {
-    id: JSON.stringify([selectedText, original.sentence, page.href]),
+    id: JSON.stringify(key),
+    selected: normalizeSpace(selectedText),
     word: normalizeLemma(lemma, selectedText) ?? selectedText.toLowerCase(),
     original: original.sentence,
     context: { text: contextText, selectionStart, selectionEnd },
@@ -42,6 +50,16 @@ export function createSavedWord({ context, sentence, lemma, explanations, source
 export async function saveLookupResult(lookup, senderUrl) {
   const entry = createSavedWord(lookup, senderUrl, Date.now());
   if (!entry) return { status: "invalid_save" };
-  const changed = await saveWord(entry);
-  return { status: changed ? "saved" : "already_saved" };
+  let status;
+  if (lookup.updateId !== undefined) {
+    if (typeof lookup.updateId !== "string") return { status: "invalid_save" };
+    const updated = await updateExplanations(lookup.updateId, lookup.context, entry.source.url, entry.explanations);
+    if (!updated) return { status: "stale_save" };
+    status = "updated";
+  } else {
+    status = await saveWord(entry) ? "saved" : "already_saved";
+  }
+  // Once saved, only the collection should retain this result.
+  await forgetCachedLookup(lookup.context, entry.original).catch(() => {});
+  return { status };
 }

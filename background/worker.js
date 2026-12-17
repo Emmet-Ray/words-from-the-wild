@@ -1,4 +1,4 @@
-import { lookupSentence } from "./deepseek.js";
+import { lookupSentence } from "./lookup.js";
 import { saveLookupResult } from "./save-word.js";
 
 const appUrl = chrome.runtime.getURL("pages/index.html");
@@ -30,7 +30,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === "lookupSentence") {
-    lookupSentence(message.context).then(
+    lookupSentence(message, sender.url).then(
       sendResponse,
       () => sendResponse({ status: "settings_error" }),
     );
@@ -41,7 +41,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     saveLookupResult(message, sender.url).then(
       (result) => {
         sendResponse(result);
-        if (result.status === "saved") {
+        if (result.status === "saved" || result.status === "updated") {
           void chrome.runtime.sendMessage({ type: "wordsChanged" }).catch(() => {});
         }
       },

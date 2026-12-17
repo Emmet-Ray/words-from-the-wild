@@ -1,6 +1,5 @@
-import { getExplanationFields } from "../data/fields.js";
-import { readDeepSeekApiKey, readLookupSettings } from "../data/settings.js";
-import { hasValidSelection, maxContextLength, normalizeLemma, verifyOriginalSentence } from "./source.js";
+import { readDeepSeekApiKey } from "../data/settings.js";
+import { normalizeLemma, verifyOriginalSentence } from "./source.js";
 
 const endpoint = "https://api.deepseek.com/chat/completions";
 const maxTokens = 2048;
@@ -118,14 +117,7 @@ async function requestSentence(input, context, key, signal, maxTokens) {
   }
 }
 
-export async function lookupSentence(context) {
-  if (!hasValidSelection(context)) return { status: "invalid_selection" };
-  if (context.contextText.length > maxContextLength) return { status: "selection_too_long" };
-
-  const settings = await readLookupSettings();
-  const fields = getExplanationFields(settings);
-  if (!fields.length) return { status: "no_explanation_fields" };
-
+export async function queryDeepSeek(context, fields, additionalPrompt) {
   const key = await readDeepSeekApiKey();
   if (!key) return { status: "missing_key" };
 
@@ -135,7 +127,7 @@ export async function lookupSentence(context) {
     selection: selectedText,
     after: contextText.slice(selectionEnd),
     fields,
-    additionalPrompt: settings.additionalPrompt,
+    additionalPrompt,
   };
   const signal = AbortSignal.timeout(20000);
   const result = await requestSentence(input, context, key, signal, maxTokens);

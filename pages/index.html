@@ -63,7 +63,7 @@
                 <fieldset disabled>
                   <input id="api-key" type="password" autocomplete="off" autocapitalize="off"
                          spellcheck="false" aria-describedby="key-help" required>
-                  <p id="key-help" class="feedback" hidden>查询时会将选区和上下文发送给 DeepSeek。</p>
+                  <p id="key-help" class="feedback" hidden>本地没有可用释义或选择重新查询时，才会将选区和上下文发送给 DeepSeek。</p>
                   <div class="actions">
                     <button type="submit" id="save-key">保存密钥</button>
                     <button type="button" id="replace-key" class="secondary" hidden>更换密钥</button>
@@ -98,6 +98,17 @@
               </div>
             </fieldset>
           </form>
+
+          <section class="settings-card" aria-labelledby="cache-title">
+            <div class="settings-row">
+              <h2 id="cache-title">查询缓存</h2>
+              <div>
+                <button type="button" id="clear-cache" class="secondary">清除查询缓存</button>
+                <p class="feedback">在本机保留最近使用的 1000 条查询结果。清除缓存不会删除生词本中的收藏。</p>
+                <p id="cache-status" class="feedback" role="status"></p>
+              </div>
+            </div>
+          </section>
 
           <template id="custom-field-template">
             <div class="custom-field">

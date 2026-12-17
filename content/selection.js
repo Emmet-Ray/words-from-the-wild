@@ -99,6 +99,7 @@ shadow.innerHTML = `
     #result { min-height: 48px; overflow: auto; user-select: text; }
     #lookup-status, dl, dd, p { margin: 0; }
     #lookup-status { color: #536961; }
+    #lookup-status:not([hidden]) + dl { margin-top: 10px; }
     dl > div + div { margin-top: 10px; }
     dt { color: #536961; font-size: 13px; }
     dd { margin-top: 1px; white-space: pre-wrap; font-size: 15px; }
@@ -106,6 +107,9 @@ shadow.innerHTML = `
     footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     footer:has(button:not([hidden]), #save-status:not(:empty)) { margin-top: 14px; }
     #save-status { color: #176555; font-size: 13px; }
+    #retry-lookup { margin-left: auto; }
+    #retry-lookup.refresh { background: transparent; color: #176555; padding-inline: 8px; }
+    #retry-lookup.refresh:hover { background: #e6f1eb; }
   </style>
   <button type="button" id="query" aria-controls="preview" aria-expanded="false">
     <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>查询
@@ -123,9 +127,9 @@ shadow.innerHTML = `
     </div>
     <footer>
       <button type="button" id="open-lookup-settings" hidden>查询设置</button>
-      <button type="button" id="retry-lookup" hidden>重新识别</button>
       <button type="button" id="save-word" hidden>保存生词</button>
       <p id="save-status" role="status"></p>
+      <button type="button" id="retry-lookup" hidden>重新识别</button>
     </footer>
   </section>
 `;
@@ -467,11 +471,23 @@ function showLookupResult(result, context, source) {
   const success = result?.status === "success";
   const apiError = result?.status === "api_error";
   const needsContext = result?.status === "insufficient_context";
-  showExplanations(success ? (result.explanations ?? []) : []);
+  saveButton.disabled = false;
   if (success) {
+    resetSave();
+    showExplanations(result.explanations);
     const { sentence, lemma, explanations: fields } = result;
     saveDraft = { context, sentence, lemma, explanations: fields, source };
-    saveButton.hidden = false;
+    if (result.savedId && !result.refreshed) {
+      saveStatus.textContent = "已收藏";
+    } else {
+      saveButton.hidden = false;
+      if (result.savedId) {
+        saveDraft.updateId = result.savedId;
+        saveButton.textContent = "更新释义";
+      } else if (result.savedElsewhere) {
+        saveButton.textContent = "保存此出处";
+      }
+    }
   }
   lookupStatus.hidden = success;
   if (!success) {
@@ -485,11 +501,14 @@ function showLookupResult(result, context, source) {
     result?.status !== "no_explanation_fields" &&
     result?.status !== "settings_error" &&
     !(apiError && result.code === 401);
-  retryContext = contextForRetry(result, context);
+  const retry = contextForRetry(result, context);
+  retryContext = retry ?? saveDraft?.context ?? null;
   retryButton.hidden = !retryContext;
-  retryButton.textContent = needsContext ? "扩大上下文重试" : "重新识别";
-  if (result?.status === "empty_explanations")
+  retryButton.classList.toggle("refresh", !!saveDraft);
+  if (needsContext && retry) retryButton.textContent = "扩大上下文重试";
+  else if (saveDraft || result?.status === "empty_explanations")
     retryButton.textContent = "重新查询";
+  else retryButton.textContent = "重新识别";
   if (needsContext && !retryContext) {
     lookupStatus.textContent += " 选区附近没有更多可用正文，请换一个选区。";
   }
@@ -511,17 +530,22 @@ function showExplanations(fields) {
   explanations.hidden = !entries.length;
 }
 
-async function requestLookup(context) {
+async function requestLookup(context, refresh = false) {
   const request = ++lookupRequest;
   const source = lookup.source;
   heading.textContent = context.selectedText;
   lookupStatus.hidden = false;
-  lookupStatus.textContent = "正在查询…";
-  showExplanations([]);
+  lookupStatus.textContent = refresh ? "正在重新查询…" : "正在查询…";
+  // Keep a usable answer on screen if a manual refresh fails.
+  if (refresh && saveDraft) {
+    saveButton.disabled = true;
+  } else {
+    resetSave();
+    showExplanations([]);
+  }
   settingsButton.hidden = true;
   retryButton.hidden = true;
   retryContext = null;
-  resetSave();
   preview.scrollTop = 0;
   resultBody.scrollTop = 0;
   positionPreview();
@@ -531,6 +555,8 @@ async function requestLookup(context) {
     result = await chrome.runtime.sendMessage({
       type: "lookupSentence",
       context,
+      sourceUrl: source.url,
+      refresh,
     });
   } catch {
     // The extension may have been reloaded while this page was open.
@@ -542,6 +568,7 @@ async function requestLookup(context) {
 
 function resetSave() {
   saveDraft = null;
+  retryButton.disabled = false;
   saveButton.hidden = true;
   saveButton.disabled = false;
   saveButton.textContent = "保存生词";
@@ -561,6 +588,8 @@ saveButton.addEventListener("click", async (event) => {
   )
     return;
   const draft = saveDraft;
+  const action = saveButton.textContent;
+  retryButton.disabled = true;
   saveButton.disabled = true;
   saveButton.textContent = "正在保存…";
   saveStatus.textContent = "";
@@ -573,13 +602,16 @@ saveButton.addEventListener("click", async (event) => {
   }
   if (saveDraft !== draft) return;
 
-  if (result?.status === "saved" || result?.status === "already_saved") {
+  retryButton.disabled = false;
+  if (["saved", "already_saved", "updated"].includes(result?.status)) {
     saveButton.hidden = true;
-    saveStatus.textContent =
-      result.status === "saved" ? "已保存" : "这条记录已在生词本中";
+    saveStatus.textContent = result.status === "updated" ? "已更新释义" : "已收藏";
+  } else if (result?.status === "stale_save") {
+    saveButton.hidden = true;
+    saveStatus.textContent = "收藏已变更，请重新查询。";
   } else {
     saveButton.disabled = false;
-    saveButton.textContent = "保存生词";
+    saveButton.textContent = action;
     saveStatus.textContent = "保存失败，请重试。";
   }
   positionPreview();
@@ -604,7 +636,7 @@ settingsButton.addEventListener("click", async (event) => {
 // Keep the original selection while interacting with the popup.
 retryButton.addEventListener("pointerdown", (event) => event.preventDefault());
 retryButton.addEventListener("click", (event) => {
-  if (event.isTrusted && retryContext) void requestLookup(retryContext);
+  if (event.isTrusted && retryContext) void requestLookup(retryContext, true);
 });
 
 queryButton.addEventListener("pointerdown", (event) => event.preventDefault());
@@ -641,6 +673,7 @@ function openLookup() {
   } else {
     lookupRequest++;
     resetSave();
+    showExplanations([]);
     heading.textContent = "查询";
     showLookupResult({ status: "invalid_selection" });
     positionPreview();

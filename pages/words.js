@@ -89,8 +89,9 @@ export async function refreshWords() {
     const words = await listWords();
     if (currentLoad !== loadId) return;
     if (entries?.length === words.length &&
-        words.every(({ id, savedAt, word }, i) =>
-          id === entries[i].id && savedAt === entries[i].savedAt && word === entries[i].word)) return;
+        words.every(({ id, savedAt, word, revision }, i) =>
+          id === entries[i].id && savedAt === entries[i].savedAt && word === entries[i].word &&
+          revision === entries[i].revision)) return;
     entries = words;
     renderList();
   } catch {

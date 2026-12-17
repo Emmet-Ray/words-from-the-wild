@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { lookupSentence, readOriginalSentence } from "../background/deepseek.js";
+import { queryDeepSeek, readOriginalSentence } from "../background/deepseek.js";
 
 const sentence = "You could get shedtone of Internet points.";
 const selectedText = "shedtone";
@@ -17,16 +17,15 @@ test("missing, misnamed and unusable explanations are not successful lookups", (
   }
 });
 
-// Supply local settings and a dummy key without opening a browser database.
+// Supply a dummy key without opening a browser database.
 function stubLookup(t, responses) {
-  const settings = { presetIds: ["contextual_meaning"], customFields: [], additionalPrompt: "" };
   globalThis.indexedDB = {
     open() {
       const request = { result: {
         close() {},
         transaction() {
           const tx = { objectStore: () => ({
-            get: key => ({ result: key === "lookupSettings" ? settings : "test-key" }),
+            get: () => ({ result: "test-key" }),
           }) };
           queueMicrotask(() => tx.oncomplete());
           return tx;
@@ -47,7 +46,7 @@ function stubLookup(t, responses) {
 
 test("a single retry can recover the contextual meaning", async t => {
   const calls = stubLookup(t, [{}, { contextual_meaning: "大量" }]);
-  const result = await lookupSentence(context);
+  const result = await queryDeepSeek(context, fields, "");
   assert.equal(result.status, "success");
   assert.deepEqual(result.explanations, [{ label: "上下文释义", value: "大量" }]);
   assert.equal(calls(), 2);
@@ -55,6 +54,6 @@ test("a single retry can recover the contextual meaning", async t => {
 
 test("two empty replies stop automatic retries and report the problem", async t => {
   const calls = stubLookup(t, [{ contextual_meaning: null }, {}]);
-  assert.deepEqual(await lookupSentence(context), { status: "empty_explanations" });
+  assert.deepEqual(await queryDeepSeek(context, fields, ""), { status: "empty_explanations" });
   assert.equal(calls(), 2);
 });

@@ -63,6 +63,25 @@ async function run() {
   requests[3].resolve({ status: "timeout" });
   await Promise.resolve();
   check("关闭后请求完成不会重新打开卡片", widget.hidden && preview.hidden);
+  selectWord(0);
+  openLookup();
+  const saved = { status: "success", sentence: "Turn on the light.", savedId: "id",
+    explanations: [{ label: "含义", value: "灯" }] };
+  requests.at(-1).resolve(saved);
+  await Promise.resolve();
+  check("已收藏结果可重新查询", saveButton.hidden && saveStatus.textContent === "已收藏" &&
+    !retryButton.hidden && retryButton.textContent === "重新查询");
+  const refresh = requestLookup(retryContext, true);
+  requests.at(-1).resolve({ status: "network_error" });
+  await refresh;
+  check("重新查询失败保留旧释义", requests.at(-1).refresh && !explanations.hidden &&
+    explanations.textContent.includes("灯") && !retryButton.hidden && !lookupStatus.hidden);
+  const again = requestLookup(retryContext, true);
+  requests.at(-1).resolve({ ...saved, refreshed: true });
+  await again;
+  check("新释义需手动确认更新", saveDraft.updateId === saved.savedId && !saveButton.hidden &&
+    saveButton.textContent === "更新释义" && requests.at(-1).type === "lookupSentence");
+  closeButton.click();
   window.getSelection().removeAllRanges();
   report.dataset.failures = failures;
 }

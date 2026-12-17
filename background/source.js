@@ -1,3 +1,5 @@
+import { indexWhitespace, normalizeSpace } from "../data/occurrence.js";
+
 export const maxContextLength = 5000;
 
 // A lemma is optional metadata, never a replacement for the actual selection.
@@ -31,16 +33,6 @@ function matchAtSelection(text, candidate, context, offsets) {
   return null;
 }
 
-function indexWhitespace(text) {
-  const offsets = [0];
-  const normalized = text.replace(/\s+|\S/g, (part) => {
-    // Map each normalized UTF-16 boundary back to the original text.
-    offsets.push(offsets.at(-1) + part.length);
-    return part.trim() ? part : " ";
-  });
-  return { normalized, offsets };
-}
-
 export function verifyOriginalSentence(sentence, context) {
   if (typeof sentence !== "string" || !sentence.trim()) return { status: "invalid_output" };
   const candidate = sentence.trim();
@@ -48,7 +40,7 @@ export function verifyOriginalSentence(sentence, context) {
   if (exact) return { status: "success", sentence: exact };
 
   const { normalized, offsets } = indexWhitespace(context.contextText);
-  const normalizedCandidate = candidate.replace(/\s+/g, " ");
+  const normalizedCandidate = normalizeSpace(candidate);
   const original = matchAtSelection(normalized, normalizedCandidate, context, offsets);
   if (original) return { status: "success", sentence: original };
 

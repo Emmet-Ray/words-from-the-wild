@@ -1,3 +1,4 @@
+import { clearLookupCache } from "../data/lookup-cache.js";
 import { explanationPresets, lookupSettingLimits } from "../data/fields.js";
 import { readLookupSettings, saveLookupSettings } from "../data/settings.js";
 
@@ -70,7 +71,7 @@ function updateFeedback() {
   const settings = currentSettings();
   const dirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   if (!settings.presetIds.length && !settings.customFields.length) {
-    status.textContent = dirty ? "未启用解释字段，保存后将无法查询。" : "请至少启用一个解释字段才能查询。";
+    status.textContent = dirty ? "未启用解释字段，保存后只能复用已收藏的释义。" : "请至少启用一个解释字段才能请求新释义。";
   } else {
     status.textContent = dirty ? "未保存" : "";
   }
@@ -100,3 +101,18 @@ form.addEventListener("submit", async (event) => {
 });
 
 void loadSettings();
+
+const clearCacheButton = document.querySelector("#clear-cache");
+const cacheStatus = document.querySelector("#cache-status");
+clearCacheButton.addEventListener("click", async () => {
+  if (!window.confirm("清除本机的查询缓存？已收藏的生词会保留。")) return;
+  clearCacheButton.disabled = true;
+  try {
+    await clearLookupCache();
+    cacheStatus.textContent = "已清除查询缓存。";
+  } catch {
+    cacheStatus.textContent = "清除失败，请重试。";
+  } finally {
+    clearCacheButton.disabled = false;
+  }
+});
