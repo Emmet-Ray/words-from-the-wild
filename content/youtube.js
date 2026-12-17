@@ -100,7 +100,8 @@ function enableYouTubeCaptions() {
   let active = null;
 
   function track(video) {
-    const loaded = video && loadedCaptionTrack?.videoId === youtubeVideoId() ? loadedCaptionTrack : null;
+    // The document_start script may be absent on an already-loading page.
+    const loaded = video ? window.getYouTubeCaptionTrack?.() : null;
     if (video !== currentVideo || currentTrack?.videoId !== loaded?.videoId ||
         currentTrack?.trackId !== loaded?.trackId) {
       currentVideo = video;
@@ -219,7 +220,7 @@ function enableYouTubeCaptions() {
     session.pinned = true;
     const { video, text, start, end, range } = session;
     track(video);
-    const context = trackContext(currentTrack?.cues ?? [], video.currentTime, text, start, end)
+    const context = currentTrack?.contextAt(video.currentTime, text, start, end)
       ?? timeline.contextAt(video.currentTime, text, start, end);
     showCapturedSelection(range, {
       container: session.root,

@@ -62,3 +62,17 @@ test("late responses cannot overwrite a translated XHR track or follow navigatio
   xhr.dispatchEvent(new Event("loadend"));
   assert.equal(messages.at(-1).body, "");
 });
+
+test("the idle caption script can sample the player without the document_start script", async () => {
+  const idle = await readFile(new URL("../content/youtube.js", import.meta.url), "utf8");
+  const listeners = {};
+  const events = { addEventListener(type, listener) { listeners[type] = listener; } };
+  const root = { querySelectorAll: () => [{ textContent: "my senior thesis" }] };
+  const video = {
+    matches: () => true,
+    closest: () => ({ querySelector: () => root }),
+    currentTime: 53,
+  };
+  runInNewContext(idle, { document: events, window: events });
+  assert.doesNotThrow(() => listeners.timeupdate({ target: video }));
+});

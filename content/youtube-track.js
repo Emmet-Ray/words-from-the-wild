@@ -67,20 +67,30 @@ function trackContext(cues, time, text, start, end) {
 
 // Installed before the player starts. Page events are untrusted and can only
 // supply candidate text. Lookup and save still require trusted user clicks.
-let loadedCaptionTrack = null;
-document.addEventListener("yt-navigate-start", () => { loadedCaptionTrack = null; });
-window.addEventListener("words-from-the-wild:captions", ({ detail }) => {
-  if (typeof detail !== "string" || detail.length > 12 * 1024 * 1024) return;
-  try {
-    const { videoId, trackId, body } = JSON.parse(detail);
-    if (!videoId || videoId !== youtubeVideoId() || typeof trackId !== "string" ||
-        typeof body !== "string") return;
-    loadedCaptionTrack = { videoId, trackId, cues: [] };
-    if (body) loadedCaptionTrack.cues = parseCaptionTrack(body);
-  } catch {
-    // Empty, malformed or unsupported tracks leave the rolling cache available.
-  }
-});
+{
+  let loaded = null;
+  document.addEventListener("yt-navigate-start", () => { loaded = null; });
+  window.addEventListener("words-from-the-wild:captions", ({ detail }) => {
+    if (typeof detail !== "string" || detail.length > 12 * 1024 * 1024) return;
+    try {
+      const { videoId, trackId, body } = JSON.parse(detail);
+      if (!videoId || videoId !== youtubeVideoId() || typeof trackId !== "string" ||
+          typeof body !== "string") return;
+      let cues = [];
+      loaded = {
+        videoId,
+        trackId,
+        contextAt: (time, text, start, end) => trackContext(cues, time, text, start, end),
+      };
+      if (body) cues = parseCaptionTrack(body);
+    } catch {
+      // Empty, malformed or unsupported tracks leave the rolling cache available.
+    }
+  });
+
+  // Expose a single optional accessor in the extension's isolated world.
+  window.getYouTubeCaptionTrack = () => loaded && loaded.videoId === youtubeVideoId() ? loaded : null;
+}
 
 function youtubeVideoId() {
   const url = new URL(location.href);
