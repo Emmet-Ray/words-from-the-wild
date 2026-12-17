@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8">
+  <title>YouTube 字幕取词测试</title>
+  <link rel="stylesheet" href="../content/youtube.css">
+  <style>
+    .html5-video-player { background: #222; color: white; padding: 32px; font: 28px/1.5 sans-serif; user-select: none; }
+    .caption-visual-line { display: block; }
+    .ytp-caption-segment { pointer-events: none; }
+  </style>
+  <div class="html5-video-player">
+    <video class="html5-main-video" hidden></video>
+    <div class="ytp-caption-window-container">
+      <div class="caption-window" draggable="true">
+        <span class="caption-visual-line"><span class="ytp-caption-segment">Turn on the light.</span></span>
+        <span class="caption-visual-line"><span class="ytp-caption-segment">That light isn't </span><span class="ytp-caption-segment">bus<b>ted</b>.</span></span>
+      </div>
+    </div>
+  </div>
+  <p>Normal text selection.</p>
+  <pre id="report"></pre>
+  <script src="../content/context.js"></script>
+  <script src="../content/selection.js"></script>
+  <script src="../content/youtube-track.js"></script>
+  <script src="../content/youtube.js"></script>
+  <script src="youtube.test.js"></script>
+</html>

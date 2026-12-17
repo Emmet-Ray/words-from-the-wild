@@ -108,6 +108,10 @@ function captureSelectionContext(selectionRange, { expanded = false } = {}) {
 
   if (start === null) return null;
 
+  return selectionContext(text, start, end, expanded);
+}
+
+function selectionContext(text, start, end, expanded = false) {
   const rawSelection = text.slice(start, end);
   const selectedText = rawSelection.trim();
   if (!selectedText) return null;

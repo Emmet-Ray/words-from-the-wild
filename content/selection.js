@@ -136,6 +136,7 @@ const saveStatus = shadow.querySelector("#save-status");
 const gap = 8;
 
 let selectedRange = null;
+let capturedSelection = null;
 let selecting = false;
 let updateFrame = 0;
 let lookupRequest = 0;
@@ -185,27 +186,45 @@ function setPreviewOpen(open) {
   if (returnFocus && !widget.hidden) queryButton.focus({ preventScroll: true });
 }
 
-function clearSelection() {
+// Dynamic text may disappear before the user clicks Query or retries.
+function showCapturedSelection(range, { context, source, container, onDismiss }) {
+  clearSelection();
+  selecting = false;
+  selectedRange = range;
+  capturedSelection = { context, source, container, onDismiss, rect: range.getBoundingClientRect() };
+  positionWidget();
+}
+
+function clearSelection(event) {
   cancelAnimationFrame(updateFrame);
   updateFrame = 0;
+  const dismissed = capturedSelection;
+  capturedSelection = null;
   selectedRange = null;
   widget.hidden = true;
   setPreviewOpen(false);
+  dismissed?.onDismiss(event);
 }
 
 function positionWidget() {
   if (!selectedRange) return;
 
-  const rect = selectedRange.getBoundingClientRect();
+  let rect = selectedRange.getBoundingClientRect();
+  if (capturedSelection) {
+    if (rect.width) capturedSelection.rect = rect;
+    else rect = capturedSelection.rect;
+  }
   const { clientWidth: width, clientHeight: height } = document.documentElement;
   const outsideViewport = rect.bottom <= 0 || rect.top >= height ||
     rect.right <= 0 || rect.left >= width;
   widget.hidden = outsideViewport || (!rect.width && !rect.height);
   if (widget.hidden) return;
 
-  const below = rect.bottom + gap;
+  const container = capturedSelection?.container;
+  const bounds = container?.isConnected ? container.getBoundingClientRect() : rect;
+  const below = bounds.bottom + gap;
   const roomBelow = height - below - gap;
-  const roomAbove = rect.top - gap * 2;
+  const roomAbove = bounds.top - gap * 2;
   if (!preview.hidden) {
     // Keep actions reachable when a long result would otherwise cover the selection.
     const room = Math.max(roomAbove, roomBelow);
@@ -214,9 +233,10 @@ function positionWidget() {
   const anchorLeft = preview.hidden ? rect.right - queryButton.offsetWidth : rect.left;
   const maxLeft = width - widget.offsetWidth - gap;
   const left = Math.max(gap, Math.min(anchorLeft, maxLeft));
-  const top = widget.offsetHeight <= roomBelow || roomBelow >= roomAbove
+  const preferAbove = container && widget.offsetHeight <= roomAbove;
+  const top = !preferAbove && (widget.offsetHeight <= roomBelow || roomBelow >= roomAbove)
     ? Math.min(below, height - widget.offsetHeight - gap)
-    : Math.max(gap, rect.top - widget.offsetHeight - gap);
+    : Math.max(gap, bounds.top - widget.offsetHeight - gap);
 
   widget.style.left = `${left}px`;
   widget.style.top = `${top}px`;
@@ -245,7 +265,7 @@ function updateSelection() {
 }
 
 function scheduleSelectionUpdate() {
-  if (selecting || updateFrame) return;
+  if (capturedSelection || selecting || updateFrame) return;
   updateFrame = requestAnimationFrame(() => {
     updateFrame = 0;
     updateSelection();
@@ -255,7 +275,7 @@ function scheduleSelectionUpdate() {
 document.addEventListener("pointerdown", (event) => {
   if (!event.isPrimary || event.button !== 0 || event.composedPath().includes(widget)) return;
   selecting = true;
-  clearSelection();
+  clearSelection(event);
 }, true);
 
 function finishSelection(event) {
@@ -273,10 +293,18 @@ document.addEventListener("keydown", (event) => {
 });
 window.addEventListener("scroll", positionWidget, true);
 window.addEventListener("resize", positionWidget);
+document.addEventListener("fullscreenchange", () => {
+  (document.fullscreenElement ?? document.documentElement).append(widget);
+  positionWidget();
+});
+// In fullscreen the popover lives inside the player.
+for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
+  widget.addEventListener(type, (event) => event.stopPropagation());
+}
 
 function contextForRetry(result, context) {
   if (!context) return null;
-  if (result?.status === "insufficient_context" && selectedRange) {
+  if (result?.status === "insufficient_context" && selectedRange && !capturedSelection) {
     const expanded = captureSelectionContext(selectedRange, { expanded: true });
     return expanded && expanded.selectedText === context.selectedText &&
       (expanded.contextText !== context.contextText || expanded.selectionStart !== context.selectionStart)
@@ -333,7 +361,7 @@ function showExplanations(fields) {
 
 async function requestLookup(context) {
   const request = ++lookupRequest;
-  const source = { url: location.href, title: document.title };
+  const source = capturedSelection?.source ?? { url: location.href, title: document.title };
   heading.textContent = context.selectedText;
   lookupStatus.hidden = false;
   lookupStatus.textContent = "正在查询…";
@@ -417,7 +445,7 @@ queryButton.addEventListener("pointerdown", (event) => event.preventDefault());
 queryButton.addEventListener("click", (event) => {
   if (!event.isTrusted) return;
 
-  const context = selectedRange && captureSelectionContext(selectedRange);
+  const context = capturedSelection?.context ?? (selectedRange && captureSelectionContext(selectedRange));
   const moveFocus = shadow.activeElement === queryButton;
   setPreviewOpen(true);
   if (context) {

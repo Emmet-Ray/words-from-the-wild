@@ -16,8 +16,24 @@
   },
   "content_scripts": [
     {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "run_at": "document_start",
+      "js": ["content/youtube-track.js"]
+    },
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "run_at": "document_start",
+      "world": "MAIN",
+      "js": ["content/youtube-capture.js"]
+    },
+    {
       "matches": ["http://*/*", "https://*/*"],
       "js": ["content/context.js", "content/selection.js"]
+    },
+    {
+      "matches": ["https://www.youtube.com/*", "https://youtube.com/*"],
+      "css": ["content/youtube.css"],
+      "js": ["content/youtube.js"]
     }
   ],
   "action": {

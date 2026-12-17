@@ -1,0 +1,10 @@
+.html5-video-player .ytp-caption-segment {
+  pointer-events: auto !important;
+  cursor: text !important;
+}
+
+::highlight(words-from-the-wild) {
+  background-color: #ffe494;
+  color: #173c32;
+  text-shadow: none;
+}
