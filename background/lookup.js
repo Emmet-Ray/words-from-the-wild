@@ -1,7 +1,7 @@
 import { getExplanationFields } from "../data/fields.js";
 import { cachedLookup, cacheLookup, settingsKey } from "../data/lookup-cache.js";
 import { readLookupSettings } from "../data/settings.js";
-import { findSavedLookup } from "../data/words.js";
+import { findOtherContexts, findSavedLookup } from "../data/words.js";
 import { queryDeepSeek } from "./deepseek.js";
 import { hasValidSelection, maxContextLength } from "./source.js";
 
@@ -37,7 +37,11 @@ export async function lookupSentence({ context, sourceUrl, refresh }, senderUrl)
   // Collapse double clicks while a lookup for the very same selection is pending.
   const key = JSON.stringify([context, page.href, refresh === true]);
   if (inFlight.has(key)) return inFlight.get(key);
-  const pending = lookup(context, page.href, refresh === true).finally(() => inFlight.delete(key));
+  const pending = lookup(context, page.href, refresh === true).then(async result => {
+    // History is local and read fresh, including on cache hits and offline lookups.
+    const history = await findOtherContexts(context, result).catch(() => null);
+    return history ? { ...result, history } : result;
+  }).finally(() => inFlight.delete(key));
   inFlight.set(key, pending);
   return pending;
 }

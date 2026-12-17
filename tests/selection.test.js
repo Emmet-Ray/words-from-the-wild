@@ -67,21 +67,46 @@ async function run() {
   openLookup();
   const saved = { status: "success", sentence: "Turn on the light.", savedId: "id",
     explanations: [{ label: "含义", value: "灯" }] };
-  requests.at(-1).resolve(saved);
+  const history = { count: 1, examples: [{
+    before: "The bag is ", selected: "light", after: ".", field: { label: "含义", value: "轻的" },
+    source: { title: "Example <b>page</b>", url: "https://example.org/article" },
+  }] };
+  requests.at(-1).resolve({ ...saved, history });
   await Promise.resolve();
   check("已收藏结果可重新查询", saveButton.hidden && saveStatus.textContent === "已收藏" &&
     !retryButton.hidden && retryButton.textContent === "重新查询");
+  check("历史默认收起，不混入当前释义和保存内容", !historyPanel.hidden && !historyPanel.open &&
+    !explanations.textContent.includes("轻的") && !saveDraft.history && !widget.shadowRoot);
+  historyPanel.querySelector("summary").click();
+  const link = historyPanel.querySelector("a");
+  check("展开可查看高亮原句、当时的释义和出处", historyPanel.open &&
+    historyPanel.querySelector("mark").textContent === "light" && historyList.textContent.includes("轻的") &&
+    link.href === history.examples[0].source.url && !link.querySelector("b") && link.rel.includes("noreferrer"));
   const refresh = requestLookup(retryContext, true);
   requests.at(-1).resolve({ status: "network_error" });
   await refresh;
   check("重新查询失败保留旧释义", requests.at(-1).refresh && !explanations.hidden &&
     explanations.textContent.includes("灯") && !retryButton.hidden && !lookupStatus.hidden);
+  check("重新查询失败保留已展开的历史", historyPanel.open && historyList.contains(link));
   const again = requestLookup(retryContext, true);
   requests.at(-1).resolve({ ...saved, refreshed: true });
   await again;
   check("新释义需手动确认更新", saveDraft.updateId === saved.savedId && !saveButton.hidden &&
     saveButton.textContent === "更新释义" && requests.at(-1).type === "lookupSentence");
+  check("没有相关收藏时隐藏提示并清除旧内容", historyPanel.hidden && !historyList.children.length);
+  selectWord(0);
+  openLookup();
+  requests.at(-1).resolve({ status: "network_error", history });
+  await Promise.resolve();
+  check("离线时仍可查看历史，不能把它保存为当前释义", !historyPanel.hidden &&
+    !lookupStatus.hidden && explanations.hidden && saveButton.hidden && !saveDraft);
+  selectWord(2);
+  openLookup();
+  check("换词立即清除旧历史", historyPanel.hidden && !historyList.children.length);
   closeButton.click();
+  requests.at(-1).resolve({ ...saved, history });
+  await Promise.resolve();
+  check("关闭后迟到的响应不再显示历史", historyPanel.hidden && !historyList.children.length);
   window.getSelection().removeAllRanges();
   report.dataset.failures = failures;
 }

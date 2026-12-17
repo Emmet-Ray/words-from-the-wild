@@ -2,7 +2,8 @@ const widget = document.createElement("div");
 widget.lang = "zh-CN";
 widget.hidden = true;
 
-const shadow = widget.attachShadow({ mode: "open" });
+// Keep saved text and source URLs from other sites out of the page's DOM APIs.
+const shadow = widget.attachShadow({ mode: "closed" });
 shadow.innerHTML = `
   <style>
     :host {
@@ -104,6 +105,38 @@ shadow.innerHTML = `
     dt { color: #536961; font-size: 13px; }
     dd { margin-top: 1px; white-space: pre-wrap; font-size: 15px; }
 
+    #history { margin-top: 12px; border-top: 1px solid #e1eae6; }
+    summary {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 0 2px;
+      color: #176555;
+      cursor: pointer;
+      font: 600 13px/1.5 system-ui, sans-serif;
+      user-select: none;
+    }
+    summary:focus-visible { outline-offset: -2px; }
+    summary svg { width: 15px; height: 15px; }
+    summary span { font-weight: 400; color: #536961; }
+    summary svg:last-child { margin-left: auto; }
+    details[open] summary svg:last-child { transform: rotate(180deg); }
+    ol { list-style: none; margin: 0; padding: 0; }
+    li { margin-top: 8px; padding: 10px 12px; background: #f3f8f5; border-radius: 9px; }
+    mark { background: #d3ebdf; color: #104d41; font-weight: 600; }
+    li p + p { color: #405b52; margin-top: 4px; font-size: 13px; }
+    li a {
+      display: block;
+      margin-top: 5px;
+      font-size: 12px;
+      color: #176555;
+      text-decoration: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    li a:hover { text-decoration: underline; }
+
     footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     footer:has(button:not([hidden]), #save-status:not(:empty)) { margin-top: 14px; }
     #save-status { color: #176555; font-size: 13px; }
@@ -124,6 +157,14 @@ shadow.innerHTML = `
     <div id="result" aria-live="polite">
       <p id="lookup-status"></p>
       <dl id="explanations" aria-label="解释字段" hidden></dl>
+      <details id="history" hidden>
+        <summary>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+          其他语境 <span></span>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <ol></ol>
+      </details>
     </div>
     <footer>
       <button type="button" id="open-lookup-settings" hidden>查询设置</button>
@@ -143,6 +184,8 @@ const resultBody = shadow.querySelector("#result");
 const preview = shadow.querySelector("#preview");
 const lookupStatus = shadow.querySelector("#lookup-status");
 const explanations = shadow.querySelector("#explanations");
+const historyPanel = shadow.querySelector("#history");
+const historyList = historyPanel.querySelector("ol");
 const settingsButton = shadow.querySelector("#open-lookup-settings");
 const retryButton = shadow.querySelector("#retry-lookup");
 const saveButton = shadow.querySelector("#save-word");
@@ -232,6 +275,7 @@ function closeLookup(event) {
   lookupRequest++;
   retryContext = null;
   resetSave();
+  showHistory(null);
   stopDrag();
   preview.hidden = true;
   widget.hidden = true;
@@ -472,6 +516,7 @@ function showLookupResult(result, context, source) {
   const apiError = result?.status === "api_error";
   const needsContext = result?.status === "insufficient_context";
   saveButton.disabled = false;
+  if (success || !saveDraft) showHistory(result?.history);
   if (success) {
     resetSave();
     showExplanations(result.explanations);
@@ -514,6 +559,43 @@ function showLookupResult(result, context, source) {
   }
 }
 
+function showHistory(history) {
+  historyPanel.open = false;
+  historyPanel.hidden = !history;
+  historyList.replaceChildren();
+  const summary = historyPanel.querySelector("span");
+  if (!history) {
+    summary.textContent = "";
+    return;
+  }
+
+  const { count, examples } = history;
+  summary.textContent = count > examples.length
+    ? `· ${count} 条收藏，显示最近 ${examples.length} 条`
+    : `· ${count} 条收藏`;
+  for (const { before, selected, after, field, source } of examples) {
+    const item = document.createElement("li");
+    const sentence = document.createElement("p");
+    sentence.dir = "auto";
+    const mark = document.createElement("mark");
+    mark.textContent = selected;
+    sentence.append(before, mark, after);
+    const meaning = document.createElement("p");
+    meaning.textContent = ["含义", "上下文释义"].includes(field.label)
+      ? field.value : `${field.label} · ${field.value}`;
+    const link = document.createElement("a");
+    link.href = source.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.title = source.title;
+    link.textContent = `↗ ${source.title}`;
+    item.append(sentence, meaning, link);
+    historyList.append(item);
+  }
+}
+
+historyPanel.addEventListener("toggle", positionPreview);
+
 function showExplanations(fields) {
   const entries = fields
     .filter(({ value }) => value?.trim())
@@ -542,6 +624,7 @@ async function requestLookup(context, refresh = false) {
   } else {
     resetSave();
     showExplanations([]);
+    showHistory(null);
   }
   settingsButton.hidden = true;
   retryButton.hidden = true;

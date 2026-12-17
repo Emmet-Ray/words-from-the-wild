@@ -1,7 +1,37 @@
 import { useStore } from "./database.js";
-import { normalizeSpace, sameSource, savedSentenceMatcher } from "./occurrence.js";
+import {
+  historyKeys, normalizeSpace, occurrence, sameSource, savedOccurrence, savedSentenceMatcher,
+} from "./occurrence.js";
 
 const storeName = "savedWords";
+const historyLimit = 3;
+
+export async function findOtherContexts(context, result) {
+  const keys = historyKeys(context.selectedText, result.lemma);
+  const groups = await Promise.all(keys.map(key =>
+    useStore(storeName, "readonly", store => store.index("historyKeys").getAll(key))));
+  const entries = groups.flat().sort((a, b) => b.savedAt - a.savedAt);
+  if (!entries.length) return null;
+
+  const matchesCurrent = savedSentenceMatcher(context);
+  const current = result.sentence && JSON.stringify(occurrence(result.sentence, context));
+  const seen = new Set();
+  const examples = [];
+  for (const entry of entries) {
+    if (matchesCurrent(entry)) continue;
+    const parts = savedOccurrence(entry);
+    if (!parts) continue;
+    // Keep the most recent source per occurrence, including words indexed twice.
+    const key = JSON.stringify(parts);
+    if (key === current || seen.has(key)) continue;
+    seen.add(key);
+    if (examples.length === historyLimit) continue;
+    const fields = entry.explanations;
+    const field = fields.find(f => f.label === "上下文释义") ?? fields.find(f => f.label === "含义") ?? fields[0];
+    examples.push({ ...parts, field, source: entry.source });
+  }
+  return seen.size ? { count: seen.size, examples } : null;
+}
 
 export async function findSavedLookup(context, url) {
   const entries = await useStore(storeName, "readonly", store =>
@@ -45,14 +75,14 @@ export async function saveWord(entry) {
     request.onsuccess = () => {
       const existing = request.result;
       if (!existing) {
-        store.add(entry);
+        store.add({ ...entry, historyKeys: historyKeys(entry.selected, entry.word) });
         changed = true;
         return;
       }
       const { text, selectionStart, selectionEnd } = existing.context;
       const selected = text.slice(selectionStart, selectionEnd).toLowerCase();
       if (existing.word.toLowerCase() === selected && entry.word !== selected) {
-        store.put({ ...existing, word: entry.word });
+        store.put({ ...existing, word: entry.word, historyKeys: historyKeys(existing.selected, entry.word) });
         changed = true;
       }
     };

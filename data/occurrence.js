@@ -3,6 +3,13 @@ export function normalizeSpace(text) {
   return text.replace(/\s+/g, " ");
 }
 
+// These looser keys are for suggestions only, never for reusing an answer.
+export function historyKeys(selected, lemma) {
+  const spelling = normalizeSpace(selected).toLowerCase();
+  const headword = lemma && normalizeSpace(lemma).toLowerCase();
+  return headword && headword !== spelling ? [spelling, headword] : [spelling];
+}
+
 // Split the verified sentence at the selected occurrence, not at its first
 // matching word. These three strings are all the source text the cache needs.
 export function occurrence(sentence, { contextText, selectionStart, selectionEnd }) {
@@ -15,12 +22,17 @@ export function occurrence(sentence, { contextText, selectionStart, selectionEnd
   };
 }
 
+export function savedOccurrence({ original, context }) {
+  return occurrence(original, { ...context, contextText: context.text });
+}
+
 export function savedSentenceMatcher(current) {
   const match = sentenceMatcher(current);
-  return ({ original, context }) => {
+  return (entry) => {
+    const { original, context } = entry;
     if (current.contextText === context.text && current.selectionStart === context.selectionStart &&
         current.selectionEnd === context.selectionEnd) return original;
-    return match(occurrence(original, { ...context, contextText: context.text }));
+    return match(savedOccurrence(entry));
   };
 }
 

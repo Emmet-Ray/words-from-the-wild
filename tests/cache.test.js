@@ -1,9 +1,9 @@
 import { lookupSentence } from "../background/lookup.js";
-import { saveLookupResult } from "../background/save-word.js";
+import { createSavedWord, saveLookupResult } from "../background/save-word.js";
 import { useStore } from "../data/database.js";
 import { cachedLookup, cacheLookup, clearLookupCache } from "../data/lookup-cache.js";
 import { readLookupSettings, saveDeepSeekApiKey, saveLookupSettings } from "../data/settings.js";
-import { deleteWord, listWords } from "../data/words.js";
+import { deleteWord, listWords, saveWord } from "../data/words.js";
 
 const report = document.querySelector("#report");
 let failures = 0;
@@ -44,12 +44,13 @@ function seed() {
 const fetch = window.fetch;
 let calls = 0;
 let sentence;
+let lemma;
 window.fetch = async (_, options) => {
   calls++;
   const input = JSON.parse(JSON.parse(options.body).messages[1].content);
   if (!sentence) return Response.error();
   const content = JSON.stringify({
-    sentence, explanations: Object.fromEntries(input.fields.map(field => [field.id, "解释" + calls])),
+    sentence, lemma, explanations: Object.fromEntries(input.fields.map(field => [field.id, "解释" + calls])),
   });
   return Response.json({ choices: [{ finish_reason: "stop", message: { content } }] });
 };
@@ -64,6 +65,10 @@ async function run() {
   await seed();
   const legacy = await query(lamp);
   check("旧收藏升级后无需密钥即可查看", legacy.savedId === savedId && meaning(legacy) === "旧收藏" && calls === 0);
+  check("当前原句不计入其他语境", !legacy.history);
+  const offline = await query(select("Light can travel.", "Light"));
+  check("未设置密钥也可以按原词查看旧收藏，保留当前查询错误",
+    offline.status === "missing_key" && offline.history?.examples[0].field.value === "旧收藏" && calls === 0);
   const elsewhere = await query(lamp, "https://elsewhere.test/b");
   check("跨站复用释义并允许另存当前出处", elsewhere.savedElsewhere && !elsewhere.savedId &&
     (await save(lamp, elsewhere, "https://elsewhere.test/b")).status === "saved");
@@ -82,6 +87,10 @@ async function run() {
   const bag = select(sentence, "light");
   const [first, concurrent] = await Promise.all([query(bag), query(bag)]);
   check("不同语境重新查，并发相同查询合并", calls === 2 && meaning(first) === "解释2" && meaning(concurrent) === "解释2");
+  const previous = first.history?.examples[0];
+  check("多个出处的同一语境只提示最近一条，历史释义不替代当前查询",
+    first.history?.count === 1 && previous.source.url === "https://elsewhere.test/b" &&
+    previous.field.value === "旧收藏" && previous.before === "Turn on the " && previous.selected === "light");
   const wrapped = select("New paragraph. This bag\nis light. Next.", "light");
   const reused = await query(wrapped, "https://elsewhere.test/b");
   check("上下文和换行变化后保留当前原句", reused.sentence === "This bag\nis light." && calls === 2);
@@ -104,6 +113,8 @@ async function run() {
   await save(bag, await query(bag, youtube), youtube);
   const replay = await query(bag, youtube.replace("15s", "17s"));
   check("同一视频时间略变仍识别为已收藏", !!replay.savedId && calls === 8);
+  check("已收藏结果也显示其他语境，不重复当前视频", replay.history?.count === 1 &&
+    replay.history.examples[0].source.url !== youtube);
 
   sentence = "Watch the watch and watch carefully.";
   const noun = select(sentence, "watch");
@@ -112,6 +123,9 @@ async function run() {
   await save(verb, await query(verb));
   check("一句中重复的同一个词按选区位置分别保存", calls === 10 &&
     meaning(await query(noun)) === "解释9" && meaning(await query(verb)) === "解释10" && calls === 10);
+  const otherWatch = (await query(noun)).history;
+  check("相同句子里的另一处用法有独立高亮位置", otherWatch?.count === 1 &&
+    otherWatch.examples[0].before === "Watch the watch and ");
   check("拒绝用另一处相同拼写更新收藏", (await save(bag, { ...first, savedId })).status === "stale_save");
   await deleteWord(savedId);
   check("旧卡片不会重新创建已删除的记录", (await save(lamp, refreshed)).status === "stale_save");
@@ -125,6 +139,37 @@ async function run() {
   check("相同字幕选区复用收藏，其他上下文中的片段不误命中",
     !!(await query(captions)).savedId && calls === 11 &&
     !(await query(select("please take a break now", "break"))).savedId && calls === 12);
+
+  sentence = "Please go home.";
+  const go = select(sentence, "go");
+  const initial = await query(go);
+  const went = select("They went out.", "went");
+  await save(went, { sentence: went.contextText, lemma: "go", explanations: [
+    { label: "词性", value: "动词" }, { label: "上下文释义", value: "出门" },
+  ] });
+  const cached = await query(go);
+  check("缓存命中时实时关联新收藏的词形，优先展示上下文释义", !initial.history &&
+    cached.history?.examples[0].selected === "went" && cached.history.examples[0].field.value === "出门" &&
+    meaning(cached) === meaning(initial) && calls === 13);
+  await deleteWord((await query(went)).savedId);
+  check("删除后下一次查询不再提示，历史未写入缓存", !(await query(go)).history && calls === 13);
+
+  for (let i = 1; i <= 4; i++) {
+    const context = select(`We go to gate ${i}.`, "go");
+    await saveWord(createSavedWord({
+      context, sentence: context.contextText, explanations: [{ label: "含义", value: "前往" }], source: { url },
+    }, url, i));
+  }
+  const recent = (await query(go)).history;
+  check("统计全部其他语境，只展示最近三条", recent?.count === 4 && recent.examples.length === 3 &&
+    recent.examples[0].after === " to gate 4.");
+  sentence = "Everything goes well.";
+  lemma = "go";
+  const goes = select(sentence, "goes");
+  const related = await query(goes);
+  check("查询变形词时使用当前词头查找收藏，不直接复用其他语境的释义",
+    related.history?.count === 4 && meaning(related) === "解释14" && !related.savedId);
+  check("重新查询后仍保留词头关联", (await query(goes, url, true)).history?.count === 4 && calls === 15);
 
   await clearLookupCache();
   await useStore("lookupCache", "readwrite", store => {
