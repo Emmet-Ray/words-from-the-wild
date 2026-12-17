@@ -176,8 +176,14 @@ const lookupMessages = {
 };
 
 const retryableStatuses = new Set([
-  "timeout", "network_error", "invalid_output", "truncated_output",
-  "wrong_occurrence", "sentence_not_in_context", "uncertain", "empty_explanations",
+  "timeout",
+  "network_error",
+  "invalid_output",
+  "truncated_output",
+  "wrong_occurrence",
+  "sentence_not_in_context",
+  "uncertain",
+  "empty_explanations",
 ]);
 
 const deepSeekErrors = {
@@ -187,11 +193,20 @@ const deepSeekErrors = {
 };
 
 // Dynamic text may disappear before the user clicks Query.
-function showCapturedSelection(range, { context, source, container, onDismiss }) {
+function showCapturedSelection(
+  range,
+  { context, source, container, onDismiss },
+) {
   clearSelection();
   selecting = false;
   selectedRange = range;
-  capturedSelection = { context, source, container, onDismiss, rect: range.getBoundingClientRect() };
+  capturedSelection = {
+    context,
+    source,
+    container,
+    onDismiss,
+    rect: range.getBoundingClientRect(),
+  };
   positionWidget();
 }
 
@@ -227,8 +242,15 @@ function selectionBounds() {
     else rect = capturedSelection.rect;
   }
   const container = capturedSelection?.container;
-  const bounds = container?.isConnected ? container.getBoundingClientRect() : rect;
-  return { rect, top: bounds.top, bottom: bounds.bottom, preferAbove: !!container };
+  const bounds = container?.isConnected
+    ? container.getBoundingClientRect()
+    : rect;
+  return {
+    rect,
+    top: bounds.top,
+    bottom: bounds.bottom,
+    preferAbove: !!container,
+  };
 }
 
 function place(element, left, top) {
@@ -246,7 +268,11 @@ function positionWidget() {
   if (!selectedRange) return;
   const { rect, top, bottom, preferAbove } = selectionBounds();
   const { clientWidth: width, clientHeight: height } = document.documentElement;
-  const outside = rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width;
+  const outside =
+    rect.bottom <= 0 ||
+    rect.top >= height ||
+    rect.right <= 0 ||
+    rect.left >= width;
   queryButton.hidden = outside || (!rect.width && !rect.height);
   widget.hidden = queryButton.hidden && !lookup;
   if (queryButton.hidden) return;
@@ -260,8 +286,12 @@ function positionWidget() {
   if (lookup && above >= gap && fitsBelow) {
     // Adjacent words often put the next query button on the card's header.
     const card = preview.getBoundingClientRect();
-    if (left < card.right && rect.right > card.left &&
-        y < card.bottom && y + queryButton.offsetHeight > card.top) {
+    if (
+      left < card.right &&
+      rect.right > card.left &&
+      y < card.bottom &&
+      y + queryButton.offsetHeight > card.top
+    ) {
       y = useAbove ? below : above;
     }
   }
@@ -281,26 +311,45 @@ function positionPreview() {
   const roomBelow = document.documentElement.clientHeight - bottom - gap * 2;
   const roomAbove = top - gap * 2;
   preview.style.maxHeight = `min(440px, 70vh, ${Math.max(200, roomAbove, roomBelow)}px)`;
-  const above = (preferAbove && preview.offsetHeight <= roomAbove) ||
+  const above =
+    (preferAbove && preview.offsetHeight <= roomAbove) ||
     (preview.offsetHeight > roomBelow && roomAbove > roomBelow);
-  place(preview, rect.left, above ? top - gap - preview.offsetHeight : bottom + gap);
+  place(
+    preview,
+    rect.left,
+    above ? top - gap - preview.offsetHeight : bottom + gap,
+  );
 }
 
 function stopDrag() {
-  if (drag && header.hasPointerCapture(drag.id)) header.releasePointerCapture(drag.id);
+  if (drag && header.hasPointerCapture(drag.id))
+    header.releasePointerCapture(drag.id);
   drag = null;
 }
 
 header.addEventListener("pointerdown", (event) => {
-  if (!event.isPrimary || event.button !== 0 || event.target.closest("button") || !lookup) return;
+  if (
+    !event.isPrimary ||
+    event.button !== 0 ||
+    event.target.closest("button") ||
+    !lookup
+  )
+    return;
   event.preventDefault();
   const rect = preview.getBoundingClientRect();
   header.setPointerCapture(event.pointerId);
-  drag = { id: event.pointerId, dx: event.clientX - rect.left, dy: event.clientY - rect.top };
+  drag = {
+    id: event.pointerId,
+    dx: event.clientX - rect.left,
+    dy: event.clientY - rect.top,
+  };
 });
 header.addEventListener("pointermove", (event) => {
   if (drag?.id !== event.pointerId || !lookup) return;
-  lookup.position = { left: event.clientX - drag.dx, top: event.clientY - drag.dy };
+  lookup.position = {
+    left: event.clientX - drag.dx,
+    top: event.clientY - drag.dy,
+  };
   positionPreview();
 });
 header.addEventListener("lostpointercapture", stopDrag);
@@ -316,11 +365,14 @@ function updateSelection() {
   }
 
   const range = selection.getRangeAt(0);
-  if (selectedRange &&
-      range.startContainer === selectedRange.startContainer &&
-      range.startOffset === selectedRange.startOffset &&
-      range.endContainer === selectedRange.endContainer &&
-      range.endOffset === selectedRange.endOffset) return;
+  if (
+    selectedRange &&
+    range.startContainer === selectedRange.startContainer &&
+    range.startOffset === selectedRange.startOffset &&
+    range.endContainer === selectedRange.endContainer &&
+    range.endOffset === selectedRange.endOffset
+  )
+    return;
 
   selectedRange = range.cloneRange();
   positionWidget();
@@ -334,11 +386,20 @@ function scheduleSelectionUpdate() {
   });
 }
 
-document.addEventListener("pointerdown", (event) => {
-  if (!event.isPrimary || event.button !== 0 || event.composedPath().includes(widget)) return;
-  selecting = true;
-  clearSelection(event);
-}, true);
+document.addEventListener(
+  "pointerdown",
+  (event) => {
+    if (
+      !event.isPrimary ||
+      event.button !== 0 ||
+      event.composedPath().includes(widget)
+    )
+      return;
+    selecting = true;
+    clearSelection(event);
+  },
+  true,
+);
 
 function finishSelection(event) {
   if (!event.isPrimary || !selecting) return;
@@ -348,15 +409,23 @@ function finishSelection(event) {
 
 window.addEventListener("pointerup", finishSelection, true);
 window.addEventListener("pointercancel", finishSelection, true);
-window.addEventListener("blur", () => { selecting = false; stopDrag(); });
+window.addEventListener("blur", () => {
+  selecting = false;
+  stopDrag();
+});
 document.addEventListener("selectionchange", scheduleSelectionUpdate);
-document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !widget.hidden) closeLookup(event);
-}, true);
+document.addEventListener(
+  "keydown",
+  (event) => {
+    if (event.key === "Escape" && !widget.hidden) closeLookup(event);
+  },
+  true,
+);
 window.addEventListener("scroll", positionWidget, true);
 window.addEventListener("pagehide", closeLookup);
 window.navigation?.addEventListener("currententrychange", (event) => {
-  if (event.from?.url && new URL(event.from.url).pathname !== location.pathname) closeLookup();
+  if (event.from?.url && new URL(event.from.url).pathname !== location.pathname)
+    closeLookup();
 });
 function reposition() {
   positionPreview();
@@ -377,13 +446,18 @@ function contextForRetry(result, context) {
   if (!context) return null;
   if (result?.status === "insufficient_context") {
     const expanded = lookup.expanded;
-    return expanded && expanded.selectedText === context.selectedText &&
-      (expanded.contextText !== context.contextText || expanded.selectionStart !== context.selectionStart)
+    return expanded &&
+      expanded.selectedText === context.selectedText &&
+      (expanded.contextText !== context.contextText ||
+        expanded.selectionStart !== context.selectionStart)
       ? expanded
       : null;
   }
-  if (retryableStatuses.has(result?.status) ||
-      (result?.status === "api_error" && (result.code === 429 || result.code >= 500))) {
+  if (
+    retryableStatuses.has(result?.status) ||
+    (result?.status === "api_error" &&
+      (result.code === 429 || result.code >= 500))
+  ) {
     return context;
   }
   return null;
@@ -393,7 +467,7 @@ function showLookupResult(result, context, source) {
   const success = result?.status === "success";
   const apiError = result?.status === "api_error";
   const needsContext = result?.status === "insufficient_context";
-  showExplanations(success ? result.explanations ?? [] : []);
+  showExplanations(success ? (result.explanations ?? []) : []);
   if (success) {
     const { sentence, lemma, explanations: fields } = result;
     saveDraft = { context, sentence, lemma, explanations: fields, source };
@@ -402,30 +476,37 @@ function showLookupResult(result, context, source) {
   lookupStatus.hidden = success;
   if (!success) {
     lookupStatus.textContent = apiError
-      ? deepSeekErrors[result.code] ?? `DeepSeek 请求失败（HTTP ${result.code}）。请稍后重试。`
-      : lookupMessages[result?.status] ?? "无法启动查询，请刷新网页后重试。";
+      ? (deepSeekErrors[result.code] ??
+        `DeepSeek 请求失败（HTTP ${result.code}）。请稍后重试。`)
+      : (lookupMessages[result?.status] ?? "无法启动查询，请刷新网页后重试。");
   }
-  settingsButton.hidden = result?.status !== "missing_key" && result?.status !== "no_explanation_fields" &&
-    result?.status !== "settings_error" && !(apiError && result.code === 401);
+  settingsButton.hidden =
+    result?.status !== "missing_key" &&
+    result?.status !== "no_explanation_fields" &&
+    result?.status !== "settings_error" &&
+    !(apiError && result.code === 401);
   retryContext = contextForRetry(result, context);
   retryButton.hidden = !retryContext;
   retryButton.textContent = needsContext ? "扩大上下文重试" : "重新识别";
-  if (result?.status === "empty_explanations") retryButton.textContent = "重新查询";
+  if (result?.status === "empty_explanations")
+    retryButton.textContent = "重新查询";
   if (needsContext && !retryContext) {
     lookupStatus.textContent += " 选区附近没有更多可用正文，请换一个选区。";
   }
 }
 
 function showExplanations(fields) {
-  const entries = fields.filter(({ value }) => value?.trim()).map(({ label, value }) => {
-    const entry = document.createElement("div");
-    const term = document.createElement("dt");
-    const definition = document.createElement("dd");
-    term.textContent = label;
-    definition.textContent = value;
-    entry.append(term, definition);
-    return entry;
-  });
+  const entries = fields
+    .filter(({ value }) => value?.trim())
+    .map(({ label, value }) => {
+      const entry = document.createElement("div");
+      const term = document.createElement("dt");
+      const definition = document.createElement("dd");
+      term.textContent = label;
+      definition.textContent = value;
+      entry.append(term, definition);
+      return entry;
+    });
   explanations.replaceChildren(...entries);
   explanations.hidden = !entries.length;
 }
@@ -447,7 +528,10 @@ async function requestLookup(context) {
 
   let result;
   try {
-    result = await chrome.runtime.sendMessage({ type: "lookupSentence", context });
+    result = await chrome.runtime.sendMessage({
+      type: "lookupSentence",
+      context,
+    });
   } catch {
     // The extension may have been reloaded while this page was open.
   }
@@ -469,7 +553,13 @@ closeButton.addEventListener("click", closeLookup);
 
 saveButton.addEventListener("pointerdown", (event) => event.preventDefault());
 saveButton.addEventListener("click", async (event) => {
-  if (!event.isTrusted || !saveDraft || saveButton.disabled || saveButton.hidden) return;
+  if (
+    !event.isTrusted ||
+    !saveDraft ||
+    saveButton.disabled ||
+    saveButton.hidden
+  )
+    return;
   const draft = saveDraft;
   saveButton.disabled = true;
   saveButton.textContent = "正在保存…";
@@ -485,7 +575,8 @@ saveButton.addEventListener("click", async (event) => {
 
   if (result?.status === "saved" || result?.status === "already_saved") {
     saveButton.hidden = true;
-    saveStatus.textContent = result.status === "saved" ? "已保存到生词本。" : "这条记录已在生词本中。";
+    saveStatus.textContent =
+      result.status === "saved" ? "已保存" : "这条记录已在生词本中";
   } else {
     saveButton.disabled = false;
     saveButton.textContent = "保存生词";
@@ -494,11 +585,15 @@ saveButton.addEventListener("click", async (event) => {
   positionPreview();
 });
 
-settingsButton.addEventListener("pointerdown", (event) => event.preventDefault());
+settingsButton.addEventListener("pointerdown", (event) =>
+  event.preventDefault(),
+);
 settingsButton.addEventListener("click", async (event) => {
   if (!event.isTrusted) return;
   try {
-    const result = await chrome.runtime.sendMessage({ type: "openLookupSettings" });
+    const result = await chrome.runtime.sendMessage({
+      type: "openLookupSettings",
+    });
     if (result?.status === "success") return;
   } catch {
     // An older content script can no longer reach the extension after a reload.
@@ -518,15 +613,21 @@ queryButton.addEventListener("click", (event) => {
 });
 
 function openLookup() {
-  const context = capturedSelection?.context ?? captureSelectionContext(selectedRange);
+  const context =
+    capturedSelection?.context ?? captureSelectionContext(selectedRange);
   const moveFocus = shadow.activeElement === queryButton;
   const previous = lookup;
   lookup = {
     anchor: selectionBounds(),
     position: previous?.position,
-    source: capturedSelection?.source ?? { url: location.href, title: document.title },
-    expanded: !capturedSelection && context
-      ? captureSelectionContext(selectedRange, { expanded: true }) : null,
+    source: capturedSelection?.source ?? {
+      url: location.href,
+      title: document.title,
+    },
+    expanded:
+      !capturedSelection && context
+        ? captureSelectionContext(selectedRange, { expanded: true })
+        : null,
     onDismiss: capturedSelection?.onDismiss,
   };
   // Transfer the caption pause to the card before discarding the query button.
