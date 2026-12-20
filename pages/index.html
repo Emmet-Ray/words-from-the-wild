@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Words from the Wild</title>
     <link rel="stylesheet" href="app.css">
-    <link rel="icon" href="../assets/book-32.png" type="image/png" sizes="32x32">
+    <link rel="icon" href="../assets/flight-32.png" type="image/png" sizes="32x32">
     <script type="module" src="app.js"></script>
   </head>
   <body>
     <div class="app-shell">
       <header class="masthead">
         <a class="brand" href="#words">
-          <img src="book.svg" width="42" height="42" alt="">
+          <img src="../assets/flight-mark.svg" width="48" height="48" alt="">
           <span>词有来处<small lang="en">Words from the Wild</small></span>
         </a>
         <nav class="navigation" aria-label="扩展页面">
@@ -31,19 +31,19 @@
           <header class="page-header">
             <h1 id="words-title" tabindex="-1">生词本</h1>
             <span id="word-count" role="status"></span>
+            <div class="word-sort" hidden>
+              <select id="order" aria-label="生词排序">
+                <option value="recent">最近保存</option>
+                <option value="oldest">最早保存</option>
+                <option value="alphabetical">按词排序</option>
+              </select>
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
+            </div>
           </header>
           <p id="word-list-status" class="feedback" role="status">正在读取生词本…</p>
           <div class="empty-library" hidden>
             <h2>暂无生词</h2>
             <a id="setup-link" class="primary" href="#settings" hidden>设置 API Key</a>
-          </div>
-          <div class="word-sort" hidden>
-            <select id="order" aria-label="生词排序">
-              <option value="recent">最近保存</option>
-              <option value="oldest">最早保存</option>
-              <option value="alphabetical">按词排序</option>
-            </select>
-            <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></svg>
           </div>
           <ul id="word-list" class="word-list" aria-label="已保存的生词" hidden></ul>
         </section>
@@ -92,9 +92,11 @@
                 <textarea id="additional-prompt" rows="3"></textarea>
               </div>
 
-              <div class="settings-footer">
-                <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
-                <button type="submit">保存查询设置</button>
+              <div class="settings-row settings-footer">
+                <div class="actions">
+                  <button type="submit">保存查询设置</button>
+                  <p id="lookup-settings-status" class="feedback" role="status">正在读取查询设置…</p>
+                </div>
               </div>
             </fieldset>
           </form>
@@ -124,21 +126,21 @@
         </section>
         <template id="saved-word-template">
           <li class="saved-word">
-            <div class="saved-word-heading">
-              <h2 data-word></h2>
-              <button type="button" class="text-button danger" data-delete-word title="删除词条">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
-              </button>
+            <h2 data-word dir="auto"></h2>
+            <button type="button" class="text-button danger" data-delete-word title="删除词条">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>
+            </button>
+            <div class="word-details">
+              <blockquote data-original dir="auto" aria-label="原文"></blockquote>
+              <dl data-explanations></dl>
+              <footer>
+                <a data-source target="_blank" rel="noopener noreferrer">
+                  <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14M9 6H4v14h14v-5"/></svg>
+                  <span></span>
+                </a>
+                <time data-saved-at></time>
+              </footer>
             </div>
-            <blockquote data-original aria-label="原文"></blockquote>
-            <dl data-explanations></dl>
-            <footer>
-              <a data-source target="_blank" rel="noopener noreferrer">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14M9 6H4v14h14v-5"/></svg>
-                <span></span>
-              </a>
-              <time data-saved-at></time>
-            </footer>
           </li>
         </template>
       </main>

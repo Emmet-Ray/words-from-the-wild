@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">
+  <title>词有来处 · 飞越</title>
+  <rect width="48" height="48" rx="11" fill="#083F35"/>
+  <g transform="translate(4.5 4.5) scale(.8125)">
+    <defs>
+      <mask id="flight-icon-cut" maskUnits="userSpaceOnUse" x="0" y="0" width="48" height="48">
+        <rect width="48" height="48" fill="white"/>
+        <path fill="black" d="M5 13.7 Q15 11.5 23.5 18.1 Q31 9 42 10.8 Q31 13.4 23.6 24.7 Q16.8 15.5 5 13.7Z" />
+      </mask>
+    </defs>
+    <g mask="url(#flight-icon-cut)">
+      <path fill="#FFFEED" d="M2 43 C8 37 11 32 11 27 C5 26 1 22 1 16 C1 9.8 5.7 5 12 5 C18.6 5 23 10.2 23 17.6 C23 28 16 39 2 43Z" />
+      <path fill="#FFC54D" d="M2 43 C8 37 11 32 11 27 C5 26 1 22 1 16 C1 9.8 5.7 5 12 5 C18.6 5 23 10.2 23 17.6 C23 28 16 39 2 43Z" transform="translate(24 0)"/>
+    </g>
+  </g>
+</svg>

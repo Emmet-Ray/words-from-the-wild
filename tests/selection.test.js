@@ -22,6 +22,26 @@ function selectWord(index) {
 }
 
 async function run() {
+  const paragraph = document.querySelector("em").parentElement;
+  paragraph.style.width = "360px";
+  selectWord(0);
+  const word = selectedRange.getBoundingClientRect();
+  const beside = queryButton.getBoundingClientRect();
+  if (word.right + beside.width + 32 <= document.documentElement.clientWidth) {
+    check("段末有空白时查询按钮避开句号和下一行",
+      beside.left > word.right && beside.top < word.bottom && beside.bottom > word.top);
+  }
+  paragraph.style.width = "fit-content";
+  positionWidget();
+  check("段末空间不足时查询按钮回到选区下方", queryButton.getBoundingClientRect().top >= word.bottom);
+  paragraph.style.width = "";
+  const middle = document.createRange();
+  middle.setStart(paragraph.firstChild, 0);
+  middle.setEnd(paragraph.firstChild, 4);
+  window.getSelection().removeAllRanges();
+  window.getSelection().addRange(middle);
+  updateSelection();
+  check("段中选词不遮住后文", queryButton.getBoundingClientRect().top >= middle.getBoundingClientRect().bottom);
   selectWord(0);
   openLookup();
   const initial = preview.getBoundingClientRect();
@@ -87,12 +107,16 @@ async function run() {
   await refresh;
   check("重新查询失败保留旧释义", requests.at(-1).refresh && !explanations.hidden &&
     explanations.textContent.includes("灯") && !retryButton.hidden && !lookupStatus.hidden);
+  check("重查失败时标明旧释义，不改变可保存的内容",
+    explanations.textContent.includes("上次查询结果") && saveDraft.explanations[0].label === "含义");
   check("重新查询失败保留已展开的历史", historyPanel.open && historyList.contains(link));
   const again = requestLookup(retryContext, true);
+  check("再次重查时移除旧结果警示", !explanations.textContent.includes("上次查询结果"));
   requests.at(-1).resolve({ ...saved, refreshed: true });
   await again;
   check("新释义需手动确认更新", saveDraft.updateId === saved.savedId && !saveButton.hidden &&
     saveButton.textContent === "更新释义" && requests.at(-1).type === "lookupSentence");
+  check("新结果不再标为旧释义", lookupStatus.hidden && !explanations.textContent.includes("上次查询结果"));
   check("没有相关收藏时隐藏提示并清除旧内容", historyPanel.hidden && !historyList.children.length);
   selectWord(0);
   openLookup();
@@ -100,6 +124,7 @@ async function run() {
   await Promise.resolve();
   check("离线时仍可查看历史，不能把它保存为当前释义", !historyPanel.hidden &&
     !lookupStatus.hidden && explanations.hidden && saveButton.hidden && !saveDraft);
+  check("首次查询失败不显示旧释义标记", !explanations.textContent.includes("上次查询结果"));
   selectWord(2);
   openLookup();
   check("换词立即清除旧历史", historyPanel.hidden && !historyList.children.length);

@@ -13,7 +13,7 @@ shadow.innerHTML = `
       width: 0;
       height: 0;
       z-index: 2147483647;
-      color: #193a33;
+      color: #103d33;
       font: 14px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
       text-align: left;
     }
@@ -29,7 +29,7 @@ shadow.innerHTML = `
       padding: 7px 14px;
       border: 0;
       border-radius: 8px;
-      background: #176555;
+      background: #0a5949;
       color: #fff;
       cursor: pointer;
       font: 600 14px/1.5 system-ui, sans-serif;
@@ -49,7 +49,18 @@ shadow.innerHTML = `
     }
 
     #query, #preview { position: fixed; }
-    #query { z-index: 1; white-space: nowrap; border-radius: 18px; box-shadow: 0 2px 10px #103f3833; }
+    #query {
+      --query-bg: #083f35;
+      z-index: 1;
+      white-space: nowrap;
+      padding: 7px 12px;
+      border-radius: 18px;
+      background: var(--query-bg);
+      box-shadow: 0 2px 10px #103f3833;
+    }
+    #query:hover { --query-bg: #0a5949; }
+    #query svg { width: 19px; height: 19px; stroke: none; }
+    #query .wings { fill: var(--query-bg); }
 
     section {
       display: flex;
@@ -101,6 +112,22 @@ shadow.innerHTML = `
     #lookup-status, dl, dd, p { margin: 0; }
     #lookup-status { color: #536961; }
     #lookup-status:not([hidden]) + dl { margin-top: 10px; }
+    #result:has(.previous-result) #lookup-status {
+      padding: 7px 10px;
+      border-left: 3px solid #c68321;
+      border-radius: 4px;
+      background: #fff5e0;
+      color: #73430b;
+    }
+    .previous-result {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #edf3ef;
+      color: #405b52;
+      font: 500 12px/1.5 system-ui, sans-serif;
+    }
     dl > div + div { margin-top: 10px; }
     dt { color: #536961; font-size: 13px; }
     dd { margin-top: 1px; white-space: pre-wrap; font-size: 15px; }
@@ -123,7 +150,12 @@ shadow.innerHTML = `
     details[open] summary svg:last-child { transform: rotate(180deg); }
     ol { list-style: none; margin: 0; padding: 0; }
     li { margin-top: 8px; padding: 10px 12px; background: #f3f8f5; border-radius: 9px; }
-    mark { background: #d3ebdf; color: #104d41; font-weight: 600; }
+    mark {
+      background: linear-gradient(179.5deg, transparent 49%, #ffda70 50% 92%, transparent 93%);
+      color: #103d33;
+      font-weight: 600;
+      -webkit-box-decoration-break: clone;
+    }
     li p + p { color: #405b52; margin-top: 4px; font-size: 13px; }
     li a {
       display: block;
@@ -145,7 +177,12 @@ shadow.innerHTML = `
     #retry-lookup.refresh:hover { background: #e6f1eb; }
   </style>
   <button type="button" id="query" aria-controls="preview" aria-expanded="false">
-    <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>查询
+    <!-- Inline the small mark so the page never needs access to extension assets. -->
+    <svg aria-hidden="true" viewBox="0 0 48 48">
+      <path fill="#fffeed" d="M2 43C8 37 11 32 11 27C5 26 1 22 1 16C1 9.8 5.7 5 12 5C18.6 5 23 10.2 23 17.6C23 28 16 39 2 43Z"/>
+      <path fill="#ffc54d" transform="translate(24 0)" d="M2 43C8 37 11 32 11 27C5 26 1 22 1 16C1 9.8 5.7 5 12 5C18.6 5 23 10.2 23 17.6C23 28 16 39 2 43Z"/>
+      <path class="wings" d="M3 13Q15 10 23.5 16.4Q31 8 44 10Q31 15 23.5 25Q16 16 3 13Z"/>
+    </svg>查询
   </button>
   <section id="preview" aria-label="查询结果" tabindex="-1" hidden>
     <header title="按住拖动卡片">
@@ -184,6 +221,9 @@ const resultBody = shadow.querySelector("#result");
 const preview = shadow.querySelector("#preview");
 const lookupStatus = shadow.querySelector("#lookup-status");
 const explanations = shadow.querySelector("#explanations");
+const previousResult = document.createElement("span");
+previousResult.className = "previous-result";
+previousResult.textContent = "上次查询结果";
 const historyPanel = shadow.querySelector("#history");
 const historyList = historyPanel.querySelector("ol");
 const settingsButton = shadow.querySelector("#open-lookup-settings");
@@ -312,6 +352,29 @@ function place(element, left, top) {
   return { left, top };
 }
 
+// Only use the space beside a paragraph when the button clears its contents,
+// including any punctuation left outside the selection.
+function placeBesideParagraph(rect) {
+  const block = findTextBlock(selectedRange.endContainer);
+  if (!block?.matches(paragraphSelector) || selectedRange.getClientRects().length !== 1)
+    return false;
+
+  const bounds = block.getBoundingClientRect();
+  const limit = Math.min(bounds.right, document.documentElement.clientWidth - gap);
+  if (rect.right + gap + queryButton.offsetWidth > limit) return false;
+
+  const contents = document.createRange();
+  contents.selectNodeContents(block);
+  const end = contents.getBoundingClientRect().right;
+  if (end - rect.right > 2 * gap || end + gap + queryButton.offsetWidth > limit)
+    return false;
+  contents.setStart(selectedRange.endContainer, selectedRange.endOffset);
+  if (!/^[\s\p{P}]*$/u.test(contents.toString())) return false;
+
+  place(queryButton, end + gap, (rect.top + rect.bottom - queryButton.offsetHeight) / 2);
+  return true;
+}
+
 function positionWidget() {
   if (!selectedRange) return;
   const { rect, top, bottom, preferAbove } = selectionBounds();
@@ -324,6 +387,7 @@ function positionWidget() {
   queryButton.hidden = outside || (!rect.width && !rect.height);
   widget.hidden = queryButton.hidden && !lookup;
   if (queryButton.hidden) return;
+  if (!capturedSelection && !lookup && placeBesideParagraph(rect)) return;
 
   const above = top - gap - queryButton.offsetHeight;
   const below = bottom + gap;
@@ -536,6 +600,7 @@ function showLookupResult(result, context, source) {
   }
   lookupStatus.hidden = success;
   if (!success) {
+    if (saveDraft) explanations.querySelector("dt")?.append(previousResult);
     lookupStatus.textContent = apiError
       ? (deepSeekErrors[result.code] ??
         `DeepSeek 请求失败（HTTP ${result.code}）。请稍后重试。`)
@@ -616,6 +681,7 @@ async function requestLookup(context, refresh = false) {
   const request = ++lookupRequest;
   const source = lookup.source;
   heading.textContent = context.selectedText;
+  previousResult.remove();
   lookupStatus.hidden = false;
   lookupStatus.textContent = refresh ? "正在重新查询…" : "正在查询…";
   // Keep a usable answer on screen if a manual refresh fails.
